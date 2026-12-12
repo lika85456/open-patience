@@ -45,7 +45,7 @@ class CardView extends StatelessWidget {
   /// Vertical gap between successive cards in the multi-card drag feedback, as a
   /// fraction of card height. Shared so the board can settle a dropped run from
   /// the same fanned offsets the feedback used (no split on landing).
-  static const double dragFanGapFactor = 0.28;
+  static const double dragFanGapFactor = 0.42;
 
   final Card card;
   final Size size;
@@ -374,23 +374,24 @@ class CardFace extends StatelessWidget {
 
     final Color color = card.isRed ? GamePalette.cardRed : GamePalette.cardInk;
     final String label = _rankLabels[card.rank];
-
-    final Widget index = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: GameFonts.card,
-            color: color,
-            fontSize: size.width * 0.28,
-            fontWeight: FontWeight.w700,
-            height: 0.9,
-          ),
-        ),
-        SuitPip(suit: card.suit, color: color, size: size.width * 0.22),
-      ],
+    const double borderWidth = 1.25;
+    final double sideInset = size.width * 0.025;
+    final double topInset = size.width * 0.02;
+    final double bottomInset = size.width * 0.04;
+    final double headerHeight = math.min(size.width * 0.62, size.height * 0.37);
+    final double headerPipSize = math.min(
+      size.width * 0.46,
+      headerHeight * 0.88,
+    );
+    // Keep the lower body pip strictly below the 44% fan line so its top tip
+    // never peeks above the next card in a fanned tableau column.
+    final double bodyTop = math.max(
+      borderWidth + topInset + headerHeight,
+      size.height * 0.44,
+    );
+    final double bodyPipSize = math.min(
+      size.width * 0.90,
+      math.max(0, size.height - borderWidth - bottomInset - bodyTop),
     );
 
     return Semantics(
@@ -401,34 +402,64 @@ class CardFace extends StatelessWidget {
         decoration: BoxDecoration(
           color: GamePalette.cardFace,
           borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: GamePalette.cardBorder, width: borderWidth),
           boxShadow: const <BoxShadow>[
             BoxShadow(
               color: Colors.black26,
               blurRadius: 3,
-              offset: Offset(0, 2),
+              offset: Offset(0, 1.5),
             ),
           ],
         ),
-        child: Stack(
+        child: Column(
           children: <Widget>[
-            // Faint center pip.
-            Center(
-              child: SuitPip(
-                suit: card.suit,
-                color: color.withValues(alpha: 0.14),
-                size: size.width * 0.5,
+            Padding(
+              padding: EdgeInsets.fromLTRB(sideInset, topInset, sideInset, 0),
+              child: SizedBox(
+                height: headerHeight,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            label,
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              fontFamily: GameFonts.card,
+                              color: color,
+                              fontSize: size.width * 0.72,
+                              fontWeight: FontWeight.w700,
+                              height: 0.90,
+                              letterSpacing: label == '10' ? -2.5 : -0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: size.width * 0.015),
+                    SuitPip(suit: card.suit, color: color, size: headerPipSize),
+                  ],
+                ),
               ),
             ),
-            Positioned(
-              top: size.width * 0.08,
-              left: size.width * 0.1,
-              child: index,
-            ),
-            // Mirrored bottom-right index.
-            Positioned(
-              bottom: size.width * 0.08,
-              right: size.width * 0.1,
-              child: Transform.rotate(angle: 3.14159, child: index),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SuitPip(
+                    suit: card.suit,
+                    color: color,
+                    size: bodyPipSize,
+                  ),
+                ),
+              ),
             ),
           ],
         ),

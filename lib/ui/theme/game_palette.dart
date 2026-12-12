@@ -20,8 +20,16 @@ class GamePalette {
   // Accent + cards.
   static const Color gold = Color(0xFFF6C65B);
   static const Color cardFace = Color(0xFFFFF8EC);
-  static const Color cardRed = Color(0xFFC0392B);
-  static const Color cardInk = Color(0xFF1C2833);
+  static const Color cardBorder = Color(0x52111827);
+  static const Color cardRed = Color(0xFFD32F2F);
+  static const Color cardInk = Color(0xFF111827);
+
+  // Play-screen controls and section headings on felt.
+  static const Color sectionHeading = Color(0xFFF6C65B);
+  static const Color controlFill = Color(0x400B321E);
+  static const Color controlDisabledFill = Color(0x1F0B321E);
+  static const Color controlDisabledIcon = Color(0x52FFF8EC);
+  static const Color pillBorder = Color(0x40F6C65B);
 
   // Leaderboard rank tinting: silver and bronze accents for 2nd/3rd place
   // (gold is reused for 1st).

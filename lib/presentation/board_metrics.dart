@@ -28,11 +28,11 @@ class BoardMetrics {
   });
 
   /// Padding between/around slots, mirrored by the [Board] widget.
-  static const double pad = 6;
+  static const double pad = 1.0;
 
   /// Internal padding of a zone tray (the translucent panel behind the free
   /// cells / foundations). Reserved here so trays never squeeze the fan.
-  static const double trayPad = 4;
+  static const double trayPad = 0;
 
   /// A zone tray's border width. A bordered [BoxDecoration] insets its child by
   /// the border on every side, so the reserved chrome is [trayPad] + [trayBorder].
@@ -41,15 +41,19 @@ class BoardMetrics {
   /// The total inset a zone tray adds on each side (padding + border).
   static const double trayInset = trayPad + trayBorder;
 
-  /// Card height / width. Matches `CardView.aspectRatio`.
+  /// Card height / width in landscape, where vertical height is tighter.
   static const double aspect = 1.4;
+
+  /// Taller card height / width in portrait, where vertical room is abundant,
+  /// so cards and their fanned header strips are noticeably bigger to read.
+  static const double portraitAspect = 1.72;
 
   /// The minimum fan gap as a fraction of card height, even when a pile is deep
   /// enough to force the fan to its tightest legal spacing. Tuned to keep a
-  /// covered face-up card's rank digit peeking out (see the corner index's
-  /// layout in `CardFace`) rather than collapsing to an unreadable sliver —
-  /// the card shrinks instead to make room. Used to reserve vertical room.
-  static const double minFanFactor = 0.20;
+  /// covered face-up card's jumbo rank and suit header peeking out (see
+  /// `CardFace`) rather than collapsing to an unreadable sliver — the card
+  /// shrinks instead to make room. Used to reserve vertical room.
+  static const double minFanFactor = 0.22;
 
   /// Material's phone/tablet boundary, measured on the shorter screen edge.
   static const double tabletBreakpoint = 600;
@@ -126,7 +130,10 @@ class BoardMetrics {
       heightCardHeight =
           (height - (rows + 2) * pad - trayReserve) / (rows + 1 + fanUnits);
     }
-    final double widthFromHeight = heightCardHeight / aspect;
+    final double cardAspect = layout == BoardLayout.portrait
+        ? portraitAspect
+        : aspect;
+    final double widthFromHeight = heightCardHeight / cardAspect;
 
     // Horizontal budget for a card.
     double widthFromWidth;
@@ -136,7 +143,7 @@ class BoardMetrics {
       widthFromWidth = (width - pad * (cols + 4) - 4 * trayInset) / (cols + 2);
     } else {
       final double contentWidth = width - 2 * pad;
-      widthFromWidth = contentWidth / cols - pad;
+      widthFromWidth = (contentWidth - (cols - 1) * pad) / cols;
       if (topRowSlots > 0) {
         // The widest top line: topRowSlots cards, its inter-slot pads, and the
         // horizontal chrome of its trays, must fit the content width.
@@ -153,7 +160,7 @@ class BoardMetrics {
       minCardWidth,
       math.min(widthFromWidth, widthFromHeight),
     );
-    final double cardHeight = cardWidth * aspect;
+    final double cardHeight = cardWidth * cardAspect;
     final double sideColumnWidth = layout == BoardLayout.tabletLandscape
         ? 2 * cardWidth + 3 * pad + 4 * trayInset
         : 0;

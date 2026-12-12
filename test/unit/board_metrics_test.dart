@@ -125,11 +125,45 @@ void main() {
         isLandscape: false,
       );
       // Card width fills a tableau column within the true content width
-      // (inside the board's outer padding on both edges).
+      // (outer pads on both edges plus (columns - 1) gaps between columns).
       const double widthBudget =
-          (width - 2 * BoardMetrics.pad) / columns - BoardMetrics.pad;
+          (width - 2 * BoardMetrics.pad - (columns - 1) * BoardMetrics.pad) /
+          columns;
       expect(m.cardSize.width, closeTo(widthBudget, 0.5));
     });
+
+    test(
+      'compact phone portrait gives generous card widths for both games',
+      () {
+        final BoardMetrics klondike = BoardMetrics.resolve(
+          width: 360,
+          height: 640,
+          columns: 7,
+          maxPileLength: 7,
+          shortestSide: 360,
+          isLandscape: false,
+          topRows: 1,
+          topRowSlots: 6,
+          topTrays: 2,
+        );
+        expect(klondike.cardSize.width, greaterThanOrEqualTo(50));
+        expect(klondike.cardSize.height, greaterThanOrEqualTo(85));
+
+        final BoardMetrics freecell = BoardMetrics.resolve(
+          width: 360,
+          height: 640,
+          columns: 8,
+          maxPileLength: 7,
+          shortestSide: 360,
+          isLandscape: false,
+          topRows: 1,
+          topRowSlots: 8,
+          topTrays: 2,
+        );
+        expect(freecell.cardSize.width, greaterThanOrEqualTo(43));
+        expect(freecell.cardSize.height, greaterThanOrEqualTo(73));
+      },
+    );
 
     test('a single-row FreeCell top (8 slots) fits the width', () {
       // Classic FreeCell: 4 free cells + 4 foundations share one top row of 8

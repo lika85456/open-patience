@@ -189,6 +189,44 @@ void main() {
       expect(dt.bottom, greaterThan(slot.rect.bottom + slot.rect.height));
       expect(dt.bottom, closeTo(800 - 6, 8));
     });
+    test(
+      'face-up fan leaves generous room for jumbo card headers when space allows',
+      () {
+        final GameState mixed = GameState(
+          piles: <Pile>[
+            Pile(kind: PileKind.stock),
+            Pile(kind: PileKind.waste),
+            for (int i = 0; i < 4; i++) Pile(kind: PileKind.foundation),
+            Pile(
+              kind: PileKind.tableau,
+              cards: <Card>[
+                const Card(suit: Suit.clubs, rank: 2, faceUp: false),
+                const Card(suit: Suit.clubs, rank: 3, faceUp: false),
+                _up(Suit.spades, kingRank),
+                _up(Suit.hearts, 12),
+                _up(Suit.clubs, 11),
+              ],
+            ),
+            for (int i = 0; i < 6; i++) Pile(kind: PileKind.tableau),
+          ],
+        );
+        final BoardGeometry mg = BoardGeometry.resolve(
+          game: mixed,
+          width: 390,
+          height: 680,
+          shortestSide: 390,
+          isLandscape: false,
+          wasteVisibleCount: 1,
+        );
+        final double upGap =
+            _rectOf(mg, Suit.hearts, 12).top -
+            _rectOf(mg, Suit.spades, kingRank).top;
+        final double downGap =
+            _rectOf(mg, Suit.clubs, 3).top - _rectOf(mg, Suit.clubs, 2).top;
+        expect(upGap, greaterThanOrEqualTo(mg.cardSize.height * 0.44));
+        expect(downGap, lessThanOrEqualTo(upGap * 0.35));
+      },
+    );
   });
 
   group('stacked geometry (phone landscape)', () {

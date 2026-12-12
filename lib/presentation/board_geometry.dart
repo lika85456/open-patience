@@ -120,7 +120,7 @@ class BoardGeometry {
 
   Size get cardSize => metrics.cardSize;
 
-  static const double _wasteStep = 0.16; // matches PileView._wasteFanStep
+  static const double _wasteStep = 0.24; // matches PileView._wasteFanStep
 
   /// Resolve every card, slot and drop-target rect for the given board space.
   ///
@@ -441,19 +441,29 @@ class _Builder {
     return Rect.fromLTWH(origin.dx, origin.dy, _cardW, bottom - origin.dy);
   }
 
+  static const double _downGapRatio = 0.25;
+
   double _fanGap(double bottomHeight) {
-    final double defaultGap = _cardH * 0.30;
-    int maxLen = 1;
+    final double defaultGap = _cardH * 0.44;
+    double maxEffectiveUnits = 0;
     for (final int i in tableau) {
-      maxLen = math.max(maxLen, game.pileAt(i).length);
+      final Pile pile = game.pileAt(i);
+      if (pile.length <= 1) {
+        continue;
+      }
+      double units = 0;
+      for (int c = 0; c < pile.length - 1; c++) {
+        units += pile.cards[c].faceUp ? 1.0 : _downGapRatio;
+      }
+      maxEffectiveUnits = math.max(maxEffectiveUnits, units);
     }
-    if (maxLen <= 1) {
+    if (maxEffectiveUnits <= 0) {
       return defaultGap;
     }
-    final double fitGap = (bottomHeight - _cardH) / (maxLen - 1);
+    final double fitGap = (bottomHeight - _cardH) / maxEffectiveUnits;
     // Floor matches the fraction BoardMetrics reserves vertical room for, so a
-    // fan compressed to its tightest still leaves a covered card's rank digit
-    // peeking out rather than collapsing to an unreadable sliver.
+    // fan compressed to its tightest still leaves a covered card's rank and
+    // suit peeking out rather than collapsing to an unreadable sliver.
     return math.max(
       _cardH * BoardMetrics.minFanFactor,
       math.min(defaultGap, fitGap),
@@ -569,12 +579,13 @@ class _Builder {
       usableHeight - topAreaHeight - _pad,
     );
     final double upGap = _fanGap(bottomHeight);
-    final double downGap = upGap * 0.5;
-    final double colW = innerW / cols;
+    final double downGap = upGap * _downGapRatio;
+    final double stepX = cols > 1 ? (innerW - _cardW) / (cols - 1) : 0;
     final double tableauBottom = tableauTop + bottomHeight;
     for (int j = 0; j < cols; j++) {
-      final double centerX = originX + colW * j + colW / 2;
-      final double cardX = centerX - _cardW / 2;
+      final double cardX = cols > 1
+          ? originX + stepX * j
+          : originX + (innerW - _cardW) / 2;
       _placeTableau(
         tableau[j],
         Offset(cardX, tableauTop),
@@ -595,7 +606,7 @@ class _Builder {
     // Tableau on the left, full height.
     final double bottomHeight = math.max(_cardH, height - 2 * _pad);
     final double upGap = _fanGap(bottomHeight);
-    final double downGap = upGap * 0.5;
+    final double downGap = upGap * _downGapRatio;
     final double tableauBottom = topY + bottomHeight;
     for (int j = 0; j < cols; j++) {
       final double centerX = _pad + colW * j + colW / 2;
