@@ -19,20 +19,29 @@ const int kingRank = 13;
 /// with the same suit, rank and orientation are considered equal — this is
 /// what lets undo tests assert an exact prior snapshot.
 class Card extends Equatable {
-  const Card({required this.suit, required this.rank, this.faceUp = false})
-    : assert(rank >= aceRank && rank <= kingRank, 'rank must be 1..13');
+  const Card({
+    required this.suit,
+    required this.rank,
+    this.faceUp = false,
+    this.deckId = 0,
+  }) : assert(rank >= aceRank && rank <= kingRank, 'rank must be 1..13');
 
   factory Card.fromJson(Map<String, dynamic> json) {
     return Card(
       suit: Suit.values[json['s'] as int],
       rank: json['r'] as int,
       faceUp: json['u'] as bool,
+      deckId: (json['d'] as int?) ?? 0,
     );
   }
 
   final Suit suit;
   final int rank;
   final bool faceUp;
+
+  /// Distinguishes identical `(suit, rank)` cards in multi-deck games such as
+  /// Spider. Single-deck games leave this at `0`.
+  final int deckId;
 
   /// The colour of this card, derived from its [suit].
   SuitColor get color => (suit == Suit.hearts || suit == Suit.diamonds)
@@ -51,11 +60,12 @@ class Card extends Equatable {
   /// A copy of this card turned face down.
   Card get faceDownCard => faceUp ? copyWith(faceUp: false) : this;
 
-  Card copyWith({Suit? suit, int? rank, bool? faceUp}) {
+  Card copyWith({Suit? suit, int? rank, bool? faceUp, int? deckId}) {
     return Card(
       suit: suit ?? this.suit,
       rank: rank ?? this.rank,
       faceUp: faceUp ?? this.faceUp,
+      deckId: deckId ?? this.deckId,
     );
   }
 
@@ -63,10 +73,11 @@ class Card extends Equatable {
     's': suit.index,
     'r': rank,
     'u': faceUp,
+    if (deckId != 0) 'd': deckId,
   };
 
   @override
-  List<Object?> get props => <Object?>[suit, rank, faceUp];
+  List<Object?> get props => <Object?>[suit, rank, faceUp, deckId];
 
   @override
   bool get stringify => true;

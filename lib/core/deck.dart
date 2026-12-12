@@ -23,6 +23,33 @@ class Deck {
     return Deck(cards);
   }
 
+  /// A 104-card Spider deck (8 complete Ace..King runs) across [suitCount]
+  /// suits (`1` = spades, `2` = spades + hearts, `4` = all four suits). Each
+  /// duplicate suit run gets a distinct [Card.deckId] so every card keeps a
+  /// unique identity for animations and undo.
+  factory Deck.spider(int suitCount, {bool faceUp = false}) {
+    final List<Suit> suits = switch (suitCount) {
+      1 => const <Suit>[Suit.spades],
+      2 => const <Suit>[Suit.spades, Suit.hearts],
+      4 => Suit.values,
+      _ => throw ArgumentError.value(
+        suitCount,
+        'suitCount',
+        'must be 1, 2, or 4',
+      ),
+    };
+    final int copiesPerSuit = 8 ~/ suits.length;
+    final List<Card> cards = <Card>[];
+    for (int copy = 0; copy < copiesPerSuit; copy++) {
+      for (final Suit suit in suits) {
+        for (int rank = aceRank; rank <= kingRank; rank++) {
+          cards.add(Card(suit: suit, rank: rank, faceUp: faceUp, deckId: copy));
+        }
+      }
+    }
+    return Deck(cards);
+  }
+
   final List<Card> _cards;
 
   int get length => _cards.length;

@@ -205,7 +205,7 @@ class _GameTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool redSuit = suitIndex % 2 == 1;
+    final bool redSuit = suitIndex % 4 == 1 || suitIndex % 4 == 2;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,

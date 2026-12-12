@@ -17,6 +17,7 @@ class GameCatalog {
 
   static const String klondike = 'klondike';
   static const String freecell = 'freecell';
+  static const String spider = 'spider';
 
   static const List<Game> games = <Game>[
     Game(
@@ -32,6 +33,14 @@ class GameCatalog {
         GameRegistry.freecell,
         GameRegistry.freecellCells2,
         GameRegistry.freecellCells6,
+      ],
+    ),
+    Game(
+      id: spider,
+      variantIds: <String>[
+        GameRegistry.spiderSuit1,
+        GameRegistry.spiderSuit2,
+        GameRegistry.spiderSuit4,
       ],
     ),
   ];

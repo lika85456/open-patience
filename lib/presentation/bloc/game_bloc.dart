@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/game_registry.dart';
 import '../../core/game_rules.dart';
 import '../../core/game_state.dart';
-import '../../core/games/klondike.dart';
 import '../../core/move.dart';
 import '../../core/pile.dart';
 import '../../core/seed.dart';
@@ -153,18 +152,14 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
     }
     final Pile source = _state.pileAt(event.fromPile);
 
-    // A tap on the stock draws (or, once exhausted, recycles). What a stock tap
-    // *means* lives entirely in the rules' builders — the bloc only routes.
+    // A tap on the stock draws, recycles, or deals a row. What a stock tap
+    // *means* lives entirely in the rules' `advanceStock` — the bloc only routes.
     if (source.kind == PileKind.stock) {
-      final GameRules currentRules = rules;
-      if (currentRules is KlondikeRules) {
-        final Move? move =
-            currentRules.buildDraw(_state) ?? currentRules.buildRecycle(_state);
-        if (move != null) {
-          _state.applyMove(move);
-          _playMoveCue();
-          await _emitAfterMove(emit);
-        }
+      final Move? move = rules.advanceStock(_state);
+      if (move != null) {
+        _state.applyMove(move, rules: rules);
+        _playMoveCue();
+        await _emitAfterMove(emit);
       }
       return;
     }
@@ -323,7 +318,7 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
         if (emit.isDone) {
           return;
         }
-        _state.applyMove(move);
+        _state.applyMove(move, rules: rules);
         _playMoveCue();
         if (_state.isWon(rules)) {
           final int elapsed = _state.elapsedSeconds;

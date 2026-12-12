@@ -9,27 +9,32 @@ import 'board_metrics.dart';
 
 export 'board_metrics.dart' show BoardLayout, BoardMetrics;
 
-/// Stable identity of a card within a single 52-card deck: `(suit, rank)`,
-/// ignoring `faceUp` (which changes on a flip). Used as the animation key so
-/// `AnimatedPositioned` can recognise the same card across a move.
+/// Stable identity of a card: `(suit, rank, deckId)`, ignoring `faceUp` (which
+/// changes on a flip). Single-deck games leave `deckId` at `0`; multi-deck
+/// games like Spider give each duplicate card its own `deckId` so
+/// `AnimatedPositioned` never collides on duplicate widget keys.
 @immutable
 class CardKey {
-  const CardKey(this.suit, this.rank);
+  const CardKey(this.suit, this.rank, [this.deckId = 0]);
 
-  factory CardKey.of(Card card) => CardKey(card.suit, card.rank);
+  factory CardKey.of(Card card) => CardKey(card.suit, card.rank, card.deckId);
 
   final Suit suit;
   final int rank;
+  final int deckId;
 
   ValueKey<String> get widgetKey =>
-      ValueKey<String>('card-${suit.index}-$rank');
+      ValueKey<String>('card-${suit.index}-$rank-$deckId');
 
   @override
   bool operator ==(Object other) =>
-      other is CardKey && other.suit == suit && other.rank == rank;
+      other is CardKey &&
+      other.suit == suit &&
+      other.rank == rank &&
+      other.deckId == deckId;
 
   @override
-  int get hashCode => Object.hash(suit, rank);
+  int get hashCode => Object.hash(suit, rank, deckId);
 }
 
 /// One card placed on the board: the card, where it sits (pile + index within

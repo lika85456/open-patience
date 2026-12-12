@@ -51,7 +51,7 @@ class GameState with Equatable {
     if (almostWon) {
       return GameState(piles: rules.dealAlmostWon());
     }
-    final Deck deck = Deck.standard()..shuffle(Random(seed));
+    final Deck deck = rules.createDeck()..shuffle(Random(seed));
     return GameState(piles: rules.deal(deck));
   }
 
@@ -121,7 +121,7 @@ class GameState with Equatable {
     if (!legal) {
       return false;
     }
-    applyMove(requested);
+    applyMove(requested, rules: rules);
     return true;
   }
 
@@ -130,9 +130,10 @@ class GameState with Equatable {
   /// the caller vouches for the move — it exists for rules-generated system
   /// moves such as a Klondike stock draw or waste recycle, which target the
   /// stock/waste piles that [tryMove]'s player-move legality intentionally
-  /// rejects.
-  void applyMove(Move move) {
-    final Move resolved = _applyMove(move);
+  /// rejects. When [rules] is supplied, any automatic completion moves (such as
+  /// Spider sweeping a finished K..A run) are bundled into the same undo unit.
+  void applyMove(Move move, {GameRules? rules}) {
+    final Move resolved = _applyMove(move, rules: rules);
     _undoStack.add(resolved);
     _redoStack.clear();
     _moveCount++;
@@ -199,10 +200,31 @@ class GameState with Equatable {
     'redo': _redoStack.map((Move m) => m.toJson()).toList(),
   };
 
-  /// Applies [move] to the board and returns it with [Move.flipUnderCard]
-  /// resolved. Reused verbatim by redo: re-applying an already-resolved move
-  /// on the same board reproduces the same flip, so the value round-trips.
-  Move _applyMove(Move move) {
+  /// Applies [move] (and any bundled [Move.followUps], plus automatic
+  /// [GameRules.completionMoves] when [rules] is supplied) and returns the
+  /// resolved move with every `flipUnderCard` flag and follow-up recorded.
+  /// Reused verbatim by redo: passing `rules: null` replays the already
+  /// resolved follow-ups in exact order.
+  Move _applyMove(Move move, {GameRules? rules}) {
+    final Move primary = _applySingle(move);
+    final List<Move> resolvedFollowUps = <Move>[
+      for (final Move step in move.followUps) _applySingle(step),
+    ];
+    if (rules != null) {
+      while (true) {
+        final List<Move> completions = rules.completionMoves(this);
+        if (completions.isEmpty) {
+          break;
+        }
+        for (final Move completion in completions) {
+          resolvedFollowUps.add(_applySingle(completion));
+        }
+      }
+    }
+    return primary.copyWith(followUps: resolvedFollowUps);
+  }
+
+  Move _applySingle(Move move) {
     final int n = move.cards.length;
     _piles[move.fromPile] = _piles[move.fromPile].removeTop(n);
     _piles[move.toPile] = _piles[move.toPile].addAll(move.cards);
@@ -215,10 +237,17 @@ class GameState with Equatable {
       _piles[move.fromPile] = source.flipTopUp();
       flipped = true;
     }
-    return move.copyWith(flipUnderCard: flipped);
+    return move.copyWith(flipUnderCard: flipped, followUps: const <Move>[]);
   }
 
   void _revertMove(Move move) {
+    for (int i = move.followUps.length - 1; i >= 0; i--) {
+      _revertSingle(move.followUps[i]);
+    }
+    _revertSingle(move);
+  }
+
+  void _revertSingle(Move move) {
     final int n = move.cards.length;
     if (move.flipUnderCard) {
       _piles[move.fromPile] = _piles[move.fromPile].flipTopDown();

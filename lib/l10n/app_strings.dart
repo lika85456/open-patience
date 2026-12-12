@@ -60,6 +60,7 @@ class AppStrings {
   // Proper names stay the same in Czech.
   String get klondike => 'Klondike';
   String get freecell => 'FreeCell';
+  String get spider => 'Spider';
   String get klondikeDraw1 =>
       isCzech ? 'Klondike (1 karta)' : 'Klondike (Draw 1)';
   String get klondikeDraw3 =>
@@ -68,6 +69,9 @@ class AppStrings {
       isCzech ? 'FreeCell (2 sloty)' : 'FreeCell (2 cells)';
   String get freecellSixCells =>
       isCzech ? 'FreeCell (6 slotů)' : 'FreeCell (6 cells)';
+  String get spiderSuit1 => isCzech ? 'Spider (1 barva)' : 'Spider (1 suit)';
+  String get spiderSuit2 => isCzech ? 'Spider (2 barvy)' : 'Spider (2 suits)';
+  String get spiderSuit4 => isCzech ? 'Spider (4 barvy)' : 'Spider (4 suits)';
   String get drawOne => isCzech ? '1 karta' : 'Draw 1';
   String get drawThree => isCzech ? '3 karty' : 'Draw 3';
   String get classicFourCells =>
@@ -75,6 +79,10 @@ class AppStrings {
   String get twoCellsHard => isCzech ? '2 sloty · těžké' : '2 cells · hard';
   String get sixCellsRelaxed =>
       isCzech ? '6 slotů · snadné' : '6 cells · relaxed';
+  String get oneSuitEasy => isCzech ? '1 barva · snadné' : '1 suit · easy';
+  String get twoSuitsMedium =>
+      isCzech ? '2 barvy · střední' : '2 suits · medium';
+  String get fourSuitsHard => isCzech ? '4 barvy · těžké' : '4 suits · hard';
   String get turnOneCard =>
       isCzech ? 'Otočit jednu kartu najednou' : 'Turn one card at a time';
   String get turnThreeCards =>
@@ -85,6 +93,10 @@ class AppStrings {
       isCzech ? 'Méně slotů, těžší hra' : 'Fewer cells, tighter play';
   String get extraRoomEasier =>
       isCzech ? 'Více místa, snadněji' : 'Extra room, easier';
+  String get spadesOnlyEasiest =>
+      isCzech ? 'Pouze piky, nejjednodušší' : 'Spades only, easiest play';
+  String get spadesAndHearts => isCzech ? 'Piky a srdce' : 'Spades and hearts';
+  String get allFourSuits => isCzech ? 'Všechny čtyři barvy' : 'All four suits';
   String get today => isCzech ? 'Dnes' : 'Today';
 
   /// Month abbreviations for leaderboard dates.

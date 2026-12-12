@@ -18,6 +18,12 @@ String variantTitle(String id, [AppStrings? strings]) {
       return strings?.freecellTwoCells ?? 'FreeCell (2 cells)';
     case GameRegistry.freecellCells6:
       return strings?.freecellSixCells ?? 'FreeCell (6 cells)';
+    case GameRegistry.spiderSuit1:
+      return strings?.spiderSuit1 ?? 'Spider (1 suit)';
+    case GameRegistry.spiderSuit2:
+      return strings?.spiderSuit2 ?? 'Spider (2 suits)';
+    case GameRegistry.spiderSuit4:
+      return strings?.spiderSuit4 ?? 'Spider (4 suits)';
     default:
       return id;
   }
@@ -30,6 +36,8 @@ String gameTitle(String gameId, [AppStrings? strings]) {
       return strings?.klondike ?? 'Klondike';
     case GameCatalog.freecell:
       return 'FreeCell';
+    case GameCatalog.spider:
+      return strings?.spider ?? 'Spider';
     default:
       return gameId;
   }
@@ -48,6 +56,12 @@ String variantShortLabel(String id, [AppStrings? strings]) {
       return strings?.twoCellsHard ?? '2 cells · hard';
     case GameRegistry.freecellCells6:
       return strings?.sixCellsRelaxed ?? '6 cells · relaxed';
+    case GameRegistry.spiderSuit1:
+      return strings?.oneSuitEasy ?? '1 suit · easy';
+    case GameRegistry.spiderSuit2:
+      return strings?.twoSuitsMedium ?? '2 suits · medium';
+    case GameRegistry.spiderSuit4:
+      return strings?.fourSuitsHard ?? '4 suits · hard';
     default:
       return id;
   }
@@ -66,6 +80,12 @@ String variantDescriptor(String id, [AppStrings? strings]) {
       return strings?.fewerCellsTighter ?? 'Fewer cells, tighter play';
     case GameRegistry.freecellCells6:
       return strings?.extraRoomEasier ?? 'Extra room, easier';
+    case GameRegistry.spiderSuit1:
+      return strings?.spadesOnlyEasiest ?? 'Spades only, easiest play';
+    case GameRegistry.spiderSuit2:
+      return strings?.spadesAndHearts ?? 'Spades and hearts';
+    case GameRegistry.spiderSuit4:
+      return strings?.allFourSuits ?? 'All four suits';
     default:
       return '';
   }

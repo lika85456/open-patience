@@ -432,7 +432,7 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     // its layer instead of repainting every card on the board.
     final Widget flip = CardFlip(
       key: ValueKey<String>(
-        'flip-${placement.card.suit.name}-${placement.card.rank}',
+        'flip-${placement.card.suit.name}-${placement.card.rank}-${placement.card.deckId}',
       ),
       card: flipCard,
       size: cardSize,

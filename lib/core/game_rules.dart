@@ -19,6 +19,11 @@ abstract class GameRules {
   /// larger than they were at the deal — the freed space becomes margin.
   int get openingMaxTableau;
 
+  /// Creates the unshuffled deck used by [deal] for this variant. Standard
+  /// single-deck games return [Deck.standard]; multi-deck games (such as
+  /// Spider) build their own deck.
+  Deck createDeck();
+
   /// Deals [deck] (already shuffled by the caller with a seeded [Random]) into
   /// the pile layout for this variant. The returned list order is the canonical
   /// pile index order used everywhere else (moves, [autoTargets], serialized
@@ -54,4 +59,9 @@ abstract class GameRules {
   /// stock or nothing left to cycle. Used by the auto-solver to reach buried
   /// cards. Apply with [GameState.applyMove].
   Move? advanceStock(GameState state);
+
+  /// Automatic follow-up moves triggered by the current board state after a
+  /// move lands (e.g. Spider sweeping a completed K..A same-suit run to an
+  /// empty foundation). Returns empty when nothing auto-completes.
+  List<Move> completionMoves(GameState state);
 }

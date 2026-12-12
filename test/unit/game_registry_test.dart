@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_patience/core/game_registry.dart';
 import 'package:open_patience/core/games/freecell.dart';
 import 'package:open_patience/core/games/klondike.dart';
+import 'package:open_patience/core/games/spider.dart';
 
 void main() {
   group('GameRegistry', () {
@@ -16,6 +17,19 @@ void main() {
         3,
       );
       expect(GameRegistry.rulesFor('freecell'), isA<FreecellRules>());
+      expect(GameRegistry.rulesFor('spider-suit1'), isA<SpiderRules>());
+      expect(
+        (GameRegistry.rulesFor('spider-suit1') as SpiderRules).suitCount,
+        1,
+      );
+      expect(
+        (GameRegistry.rulesFor('spider-suit2') as SpiderRules).suitCount,
+        2,
+      );
+      expect(
+        (GameRegistry.rulesFor('spider-suit4') as SpiderRules).suitCount,
+        4,
+      );
 
       for (final String id in GameRegistry.ids) {
         expect(
@@ -26,13 +40,16 @@ void main() {
       }
     });
 
-    test('lists exactly the five variants in menu order', () {
+    test('lists all variants in menu order', () {
       expect(GameRegistry.ids, <String>[
         'klondike-draw1',
         'klondike-draw3',
         'freecell',
         'freecell-cells2',
         'freecell-cells6',
+        'spider-suit1',
+        'spider-suit2',
+        'spider-suit4',
       ]);
     });
 

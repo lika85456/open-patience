@@ -4,10 +4,11 @@ import 'package:open_patience/core/game_registry.dart';
 
 void main() {
   group('GameCatalog', () {
-    test('groups variants under two games in menu order', () {
+    test('groups variants under three games in menu order', () {
       expect(GameCatalog.games.map((Game g) => g.id).toList(), <String>[
         'klondike',
         'freecell',
+        'spider',
       ]);
       final Game klondike = GameCatalog.games.firstWhere(
         (Game g) => g.id == 'klondike',
@@ -21,11 +22,20 @@ void main() {
         'freecell-cells2',
         'freecell-cells6',
       ]);
+      final Game spider = GameCatalog.games.firstWhere(
+        (Game g) => g.id == 'spider',
+      );
+      expect(spider.variantIds, <String>[
+        'spider-suit1',
+        'spider-suit2',
+        'spider-suit4',
+      ]);
     });
 
     test('gameForVariant returns the owning game', () {
       expect(GameCatalog.gameForVariant('klondike-draw3').id, 'klondike');
       expect(GameCatalog.gameForVariant('freecell-cells2').id, 'freecell');
+      expect(GameCatalog.gameForVariant('spider-suit2').id, 'spider');
     });
 
     test('gameForVariant throws for an unknown variant', () {

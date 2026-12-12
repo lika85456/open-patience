@@ -26,10 +26,12 @@ class Move extends Equatable {
     required this.cards,
     this.flipMovedCards = false,
     this.flipUnderCard = false,
+    this.followUps = const <Move>[],
   });
 
   factory Move.fromJson(Map<String, dynamic> json) {
     final List<dynamic> rawCards = json['cards'] as List<dynamic>;
+    final List<dynamic>? rawFollowUps = json['fx'] as List<dynamic>?;
     return Move(
       fromPile: json['from'] as int,
       toPile: json['to'] as int,
@@ -38,6 +40,11 @@ class Move extends Equatable {
           .toList(),
       flipMovedCards: json['fm'] as bool,
       flipUnderCard: json['fu'] as bool,
+      followUps: rawFollowUps == null
+          ? const <Move>[]
+          : rawFollowUps
+                .map((dynamic m) => Move.fromJson(m as Map<String, dynamic>))
+                .toList(),
     );
   }
 
@@ -47,15 +54,25 @@ class Move extends Equatable {
   final bool flipMovedCards;
   final bool flipUnderCard;
 
+  /// Atomic follow-up transfers bundled into this turn (such as Spider's
+  /// remaining 9 cards in a 10-card row deal, or an auto-completed K..A run
+  /// swept to a foundation). Applied in order and reverted in reverse on undo.
+  final List<Move> followUps;
+
   int get cardCount => cards.length;
 
-  Move copyWith({bool? flipMovedCards, bool? flipUnderCard}) {
+  Move copyWith({
+    bool? flipMovedCards,
+    bool? flipUnderCard,
+    List<Move>? followUps,
+  }) {
     return Move(
       fromPile: fromPile,
       toPile: toPile,
       cards: cards,
       flipMovedCards: flipMovedCards ?? this.flipMovedCards,
       flipUnderCard: flipUnderCard ?? this.flipUnderCard,
+      followUps: followUps ?? this.followUps,
     );
   }
 
@@ -65,6 +82,8 @@ class Move extends Equatable {
     'cards': cards.map((Card c) => c.toJson()).toList(),
     'fm': flipMovedCards,
     'fu': flipUnderCard,
+    if (followUps.isNotEmpty)
+      'fx': followUps.map((Move m) => m.toJson()).toList(),
   };
 
   @override
@@ -74,6 +93,7 @@ class Move extends Equatable {
     cards,
     flipMovedCards,
     flipUnderCard,
+    followUps,
   ];
 
   @override

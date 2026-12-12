@@ -43,6 +43,9 @@ class FreecellRules implements GameRules {
   int get openingMaxTableau => (52 + tableauCount - 1) ~/ tableauCount;
 
   @override
+  Deck createDeck() => Deck.standard();
+
+  @override
   List<Pile> deal(Deck deck) {
     final List<Pile> piles = <Pile>[
       for (int i = 0; i < freecellCount; i++) Pile(kind: PileKind.freecell),
@@ -168,4 +171,7 @@ class FreecellRules implements GameRules {
 
   @override
   Move? advanceStock(GameState state) => null;
+
+  @override
+  List<Move> completionMoves(GameState state) => const <Move>[];
 }

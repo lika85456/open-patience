@@ -36,6 +36,9 @@ class KlondikeRules implements GameRules {
   int get openingMaxTableau => tableauCount;
 
   @override
+  Deck createDeck() => Deck.standard();
+
+  @override
   List<Pile> deal(Deck deck) {
     final List<Pile> piles = <Pile>[
       Pile(kind: PileKind.stock),
@@ -146,6 +149,9 @@ class KlondikeRules implements GameRules {
   @override
   Move? advanceStock(GameState state) =>
       buildDraw(state) ?? buildRecycle(state);
+
+  @override
+  List<Move> completionMoves(GameState state) => const <Move>[];
 
   /// A stock->waste draw of up to [drawCount] cards, or `null` when the stock
   /// is empty. Apply it with [GameState.applyMove].

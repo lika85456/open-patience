@@ -31,6 +31,7 @@ void main() {
 
     expect(find.text('Klondike'), findsOneWidget);
     expect(find.text('FreeCell'), findsOneWidget);
+    expect(find.text('Spider'), findsOneWidget);
     // The title screen no longer shows per-variant rows.
     expect(find.text('Draw 1'), findsNothing);
 

@@ -105,7 +105,7 @@ class BoardMetrics {
     final int fanLen = math.max(math.max(maxPileLength, openingFanLength), 1);
     final BoardLayout layout = !isLandscape
         ? BoardLayout.portrait
-        : (shortestSide >= tabletBreakpoint
+        : (shortestSide >= tabletBreakpoint && sideStackCount <= 4
               ? BoardLayout.tabletLandscape
               : BoardLayout.phoneLandscape);
 

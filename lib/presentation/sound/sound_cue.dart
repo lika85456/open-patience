@@ -8,7 +8,10 @@ enum SoundCue { place, foundation, draw, flip, illegal, undo, deal, win }
 
 /// The cue for [move], already applied to [state].
 SoundCue cueForMove(Move move, GameState state) {
-  if (state.pileAt(move.toPile).kind == PileKind.foundation) {
+  if (state.pileAt(move.toPile).kind == PileKind.foundation ||
+      move.followUps.any(
+        (Move step) => state.pileAt(step.toPile).kind == PileKind.foundation,
+      )) {
     return SoundCue.foundation;
   }
   if (move.flipMovedCards) {
