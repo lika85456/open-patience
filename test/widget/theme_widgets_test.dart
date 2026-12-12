@@ -57,12 +57,11 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('GameWordmark shows the two-tone all-caps wordmark', (
+  testWidgets('GameWordmark shows the Solitaire wordmark', (
     WidgetTester tester,
   ) async {
     await _pump(tester, const GameWordmark());
-    expect(find.text('OPEN'), findsOneWidget);
-    expect(find.text('PATIENCE'), findsOneWidget);
+    expect(find.text('SOLITAIRE'), findsOneWidget);
   });
 
   testWidgets(

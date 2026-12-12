@@ -136,9 +136,9 @@ class SectionHeading extends StatelessWidget {
   }
 }
 
-/// The app wordmark: a centered, all-caps two-tone logotype with a small
-/// suit-pip flourish beneath. `OPEN` in cream, `PATIENCE` in gold, sitting on
-/// the felt with a soft drop shadow. This is the main-menu title lockup.
+/// The app wordmark: a centered, all-caps logotype with a small suit-pip
+/// flourish beneath. `SOLITAIRE` in gold, sitting on the felt with a soft drop
+/// shadow. This is the main-menu title lockup.
 class GameWordmark extends StatelessWidget {
   const GameWordmark({this.compact = false, super.key});
 
@@ -153,9 +153,9 @@ class GameWordmark extends StatelessWidget {
   TextStyle _word(Color color) => TextStyle(
     fontFamily: GameFonts.display,
     color: color,
-    fontSize: compact ? 28 : 42,
+    fontSize: compact ? 30 : 46,
     height: 1.0,
-    letterSpacing: 3,
+    letterSpacing: 4,
     shadows: _shadows,
   );
 
@@ -178,26 +178,13 @@ class GameWordmark extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              textBaseline: TextBaseline.alphabetic,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              children: <Widget>[
-                // The wordmark is already display-sized: keep it at its
-                // designed size so the global large-text scale cannot push it
-                // off a narrow phone screen.
-                Text(
-                  'OPEN',
-                  style: _word(GamePalette.cardFace),
-                  textScaler: TextScaler.noScaling,
-                ),
-                const SizedBox(width: 14),
-                Text(
-                  'PATIENCE',
-                  style: _word(GamePalette.gold),
-                  textScaler: TextScaler.noScaling,
-                ),
-              ],
+            // The wordmark is already display-sized: keep it at its designed
+            // size so the global large-text scale cannot push it off a narrow
+            // phone screen.
+            Text(
+              'SOLITAIRE',
+              style: _word(GamePalette.gold),
+              textScaler: TextScaler.noScaling,
             ),
             SizedBox(height: compact ? 4 : 8),
             Row(

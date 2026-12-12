@@ -1,6 +1,6 @@
 {
-    "name": "open_patience",
-    "short_name": "open_patience",
+    "name": "Solitaire",
+    "short_name": "Solitaire",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

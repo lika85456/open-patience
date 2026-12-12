@@ -85,7 +85,7 @@ android {
     productFlavors {
         create("production") {
             dimension = "channel"
-            manifestPlaceholders["appLabel"] = "Open Patience"
+            manifestPlaceholders["appLabel"] = "Solitaire"
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
@@ -105,7 +105,7 @@ android {
         create("Testing") {
             dimension = "channel"
             applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = "Open Patience (Testing)"
+            manifestPlaceholders["appLabel"] = "Solitaire (Testing)"
             signingConfig = if (hasTestingKeystore) {
                 signingConfigs.getByName("testing")
             } else {

@@ -54,7 +54,7 @@ class OpenPatienceApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Open Patience',
+      title: 'Solitaire',
       // Follow the device language. Czech gets Czech copy; every other
       // locale falls back to English via AppStringsDelegate.
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
