@@ -229,9 +229,8 @@ void main() {
       disableAnimations: true,
     );
     await tester.tap(_cardFace(Suit.spades, aceRank));
-    // A card that also handles double-tap defers its onTap until the
-    // double-tap window closes; let that timer elapse so the move fires.
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(); // select ace
+    await tester.tap(find.byKey(const Key('tap-target-2')));
     await tester.pump(); // one build; no animation to settle
     expect(bloc.state.state.pileAt(6).isEmpty, isTrue);
     // The ace now renders at a foundation position (top of the board).
@@ -244,9 +243,8 @@ void main() {
     await _pump(tester, const Size(400, 800), state: _oneAce());
     final Offset before = tester.getCenter(_cardFace(Suit.spades, aceRank));
     await tester.tap(_cardFace(Suit.spades, aceRank));
-    // A card that also handles double-tap defers its onTap until the
-    // double-tap window closes; let that timer elapse so the move fires.
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(); // select ace
+    await tester.tap(find.byKey(const Key('tap-target-2')));
     await tester.pump(); // rebuild applies the new target, animation begins
     await tester.pump(const Duration(milliseconds: 60)); // mid-flight
     final Offset mid = tester.getCenter(_cardFace(Suit.spades, aceRank));
@@ -263,15 +261,14 @@ void main() {
     WidgetTester tester,
   ) async {
     // Ace on tableau col 6; a lone king sits on the last tableau column. When
-    // the ace is tapped it flies up to a foundation. In pile-major paint order a
-    // foundation card sorts *before* tableau cards, so without a moving-set the
-    // king would paint on top of the flying ace. Mid-flight the ace must be the
-    // last CardFace in the Stack instead.
+    // the ace is placed onto a foundation it flies up. In pile-major paint
+    // order a foundation card sorts *before* tableau cards, so without a
+    // moving-set the king would paint on top of the flying ace. Mid-flight the
+    // ace must be the last CardFace in the Stack instead.
     await _pump(tester, const Size(400, 800), state: _aceOverKing());
     await tester.tap(_cardFace(Suit.spades, aceRank));
-    // A card that also handles double-tap defers its onTap until the
-    // double-tap window closes; let that timer elapse so the move fires.
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(); // select ace
+    await tester.tap(find.byKey(const Key('tap-target-2')));
     await tester.pump(); // rebuild applies the new target, animation begins
     await tester.pump(const Duration(milliseconds: 60)); // mid-flight
 
@@ -530,9 +527,8 @@ void main() {
       state: _almostWon(),
     );
     await tester.tap(_cardFace(Suit.spades, kingRank));
-    // A card that also handles double-tap defers its onTap until the
-    // double-tap window closes; let that timer elapse so the move fires.
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(_cardFace(Suit.spades, kingRank));
     await tester.pump(); // rebuild: GameWon, the cascade begins
     // Mid-cascade, past the initial upward launch pop (so the card has
     // clearly fallen, not just popped up off its foundation).
@@ -557,7 +553,8 @@ void main() {
   ) async {
     await _pump(tester, const Size(400, 800), state: _almostWon());
     await tester.tap(_cardFace(Suit.spades, kingRank));
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(_cardFace(Suit.spades, kingRank));
     await tester.pump(); // rebuild: GameWon, the cascade begins
 
     final Finder king = _cardFace(Suit.spades, kingRank);
@@ -593,7 +590,8 @@ void main() {
         state: _almostWon(),
       );
       await tester.tap(_cardFace(Suit.spades, kingRank));
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(_cardFace(Suit.spades, kingRank));
       await tester.pump(); // rebuild: GameWon, the cascade begins
       final Finder buriedAce = _cardFace(Suit.clubs, aceRank);
       expect(buriedAce, findsOneWidget);
@@ -684,7 +682,8 @@ void main() {
   ) async {
     await _pump(tester, const Size(400, 800), state: _almostWon());
     await tester.tap(_cardFace(Suit.spades, kingRank));
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(_cardFace(Suit.spades, kingRank));
     await tester.pump(); // rebuild: GameWon, the cascade begins
     await tester.pump(const Duration(milliseconds: 300));
     // One more frame for the king's finished flight to release its paint-order

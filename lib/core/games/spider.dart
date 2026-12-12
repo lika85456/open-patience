@@ -125,6 +125,21 @@ class SpiderRules implements GameRules {
   }
 
   @override
+  bool canPickUp(GameState state, int fromPile, int cardIndex) {
+    if (fromPile < 0 || fromPile >= state.piles.length) {
+      return false;
+    }
+    final Pile source = state.pileAt(fromPile);
+    if (source.isEmpty || cardIndex < 0 || cardIndex >= source.length) {
+      return false;
+    }
+    if (source.kind != PileKind.tableau) {
+      return false;
+    }
+    return _isSameSuitDescending(source.cards.sublist(cardIndex));
+  }
+
+  @override
   bool isWon(GameState state) {
     for (int i = firstFoundation; i < firstFoundation + foundationCount; i++) {
       if (state.pileAt(i).length != kingRank) {

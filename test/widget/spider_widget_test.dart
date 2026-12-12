@@ -106,11 +106,16 @@ void main() {
     );
 
     final Card ace = almostWon.pileAt(SpiderRules.firstTableau + 1).topCard!;
+    final Card two = almostWon.pileAt(SpiderRules.firstTableau).topCard!;
     final Finder aceFinder = find.byWidgetPredicate(
       (Widget w) => w is CardFace && w.card == ace,
     );
+    final Finder twoFinder = find.byWidgetPredicate(
+      (Widget w) => w is CardFace && w.card == two,
+    );
     await tester.tap(aceFinder);
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.tap(twoFinder);
     await tester.pumpAndSettle();
 
     expect(bloc.rules.isWon(bloc.state.state), isTrue);

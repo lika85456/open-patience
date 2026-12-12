@@ -46,6 +46,27 @@ class TapMoveRequested extends GameEvent {
   List<Object?> get props => <Object?>[fromPile, cardIndex];
 }
 
+/// Touch-source / touch-target tap on [pileIndex]. When no card is selected,
+/// tapping a movable card at [cardIndex] selects it (and its run). When a
+/// selection is active, tapping another pile attempts to move the selected
+/// cards onto [pileIndex], wiggling the selected cards if the move is illegal.
+/// Tapping the stock always draws/recycles/deals and clears any selection.
+class PileTapped extends GameEvent {
+  const PileTapped({required this.pileIndex, this.cardIndex});
+
+  final int pileIndex;
+  final int? cardIndex;
+
+  @override
+  List<Object?> get props => <Object?>[pileIndex, cardIndex];
+}
+
+/// Clears any active tap-to-place selection (e.g. tapping empty board felt or
+/// starting a drag).
+class SelectionCleared extends GameEvent {
+  const SelectionCleared();
+}
+
 /// Double-tap-to-foundation: send the card at [cardIndex] (top when `null`) of
 /// [fromPile] to a foundation if the rules allow it.
 class DoubleTapRequested extends GameEvent {

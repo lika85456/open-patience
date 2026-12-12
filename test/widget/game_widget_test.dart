@@ -82,15 +82,6 @@ Future<void> _pump(WidgetTester tester, GameBloc bloc) async {
   await tester.pumpAndSettle();
 }
 
-/// A single tap on a card that also handles double-tap is intentionally
-/// deferred by Flutter's gesture arena until the double-tap window closes, so
-/// the test must let that timer elapse before `onTap` fires.
-Future<void> _tapCard(WidgetTester tester, Finder card) async {
-  await tester.tap(card);
-  await tester.pump(const Duration(milliseconds: 350));
-  await tester.pumpAndSettle();
-}
-
 /// Waits out the win cascade's minimum look, then taps anywhere to dismiss
 /// it — the cascade itself never stops on its own, so nothing before this may
 /// use `pumpAndSettle`.
@@ -162,7 +153,10 @@ void main() {
     addTearDown(bloc.close);
 
     await _pump(tester, bloc);
-    await _tapCard(tester, _cardFace(Suit.spades, aceRank));
+    await tester.tap(_cardFace(Suit.spades, aceRank));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('tap-target-2')));
+    await tester.pumpAndSettle();
 
     expect(find.text('1 move'), findsOneWidget);
     expect(
@@ -241,7 +235,8 @@ void main() {
 
     await _pump(tester, bloc);
     await tester.tap(_cardFace(Suit.spades, kingRank));
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(_cardFace(Suit.spades, kingRank));
     await tester.pump(); // rebuild: GameWon, the cascade begins
     await _dismissWinCascade(tester);
 
@@ -269,7 +264,8 @@ void main() {
 
       await _pump(tester, bloc);
       await tester.tap(_cardFace(Suit.spades, kingRank));
-      await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(_cardFace(Suit.spades, kingRank));
       await tester.pump(); // rebuild: GameWon, the cascade begins
 
       // Right after the win the cascade is still tumbling: the records screen

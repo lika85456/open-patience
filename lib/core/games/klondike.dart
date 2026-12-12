@@ -111,6 +111,27 @@ class KlondikeRules implements GameRules {
   }
 
   @override
+  bool canPickUp(GameState state, int fromPile, int cardIndex) {
+    if (fromPile < 0 || fromPile >= state.piles.length) {
+      return false;
+    }
+    final Pile source = state.pileAt(fromPile);
+    if (source.isEmpty || cardIndex < 0 || cardIndex >= source.length) {
+      return false;
+    }
+    switch (source.kind) {
+      case PileKind.waste:
+      case PileKind.foundation:
+        return cardIndex == source.length - 1 && source.cards[cardIndex].faceUp;
+      case PileKind.tableau:
+        return isMovableSequence(source.cards.sublist(cardIndex));
+      case PileKind.stock:
+      case PileKind.freecell:
+        return false;
+    }
+  }
+
+  @override
   bool isWon(GameState state) {
     for (int i = firstFoundation; i < firstFoundation + foundationCount; i++) {
       if (state.pileAt(i).length != kingRank) {

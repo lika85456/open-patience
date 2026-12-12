@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/card.dart';
 import '../../core/game_registry.dart';
 import '../../core/game_rules.dart';
 import '../../core/game_state.dart';
@@ -39,6 +40,8 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
        super(_snapshotOf(state, GameRegistry.rulesFor(variant))) {
     on<MoveRequested>(_onMoveRequested);
     on<TapMoveRequested>(_onTapMoveRequested);
+    on<PileTapped>(_onPileTapped);
+    on<SelectionCleared>(_onSelectionCleared);
     on<DoubleTapRequested>(_onDoubleTapRequested);
     on<UndoRequested>(_onUndoRequested);
     on<RedoRequested>(_onRedoRequested);
@@ -92,6 +95,7 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
   final SoundEffects sound;
 
   bool _solving = false;
+  int _rejectionSeq = 0;
 
   int _seed;
   GameState _state;
@@ -99,7 +103,12 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
   /// The seed of the current deal — needed to restart the same deal.
   int get seed => _seed;
 
-  static GameBlocState _snapshotOf(GameState state, GameRules rules) {
+  static GameBlocState _snapshotOf(
+    GameState state,
+    GameRules rules, {
+    CardSelection? selection,
+    MoveRejection? rejection,
+  }) {
     if (state.isWon(rules)) {
       return GameWon(
         state.copy(),
@@ -110,6 +119,8 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
     return GameInProgress(
       state.copy(),
       canAutoSolve: solveGreedy(state, rules) != null,
+      selection: selection,
+      rejection: rejection,
     );
   }
 
@@ -191,6 +202,153 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
     }
   }
 
+  Future<void> _onPileTapped(
+    PileTapped event,
+    Emitter<GameBlocState> emit,
+  ) async {
+    if (_solving || state is GameWon) {
+      return;
+    }
+    final GameInProgress current = state as GameInProgress;
+    if (event.pileIndex < 0 || event.pileIndex >= _state.piles.length) {
+      return;
+    }
+    final Pile tappedPile = _state.pileAt(event.pileIndex);
+
+    // Tapping the stock always clears selection and draws/recycles/deals.
+    if (tappedPile.kind == PileKind.stock) {
+      final Move? move = rules.advanceStock(_state);
+      if (move != null) {
+        _state.applyMove(move, rules: rules);
+        _playMoveCue();
+        await _emitAfterMove(emit);
+      } else if (current.selection != null) {
+        emit(_snapshotOf(_state, rules, rejection: current.rejection));
+      }
+      return;
+    }
+
+    final CardSelection? active = current.selection;
+
+    // Nothing selected yet: try to pick up the tapped card (or run).
+    if (active == null) {
+      if (tappedPile.isEmpty || event.cardIndex == null) {
+        return;
+      }
+      final int cardIndex = event.cardIndex!;
+      if (cardIndex < 0 ||
+          cardIndex >= tappedPile.length ||
+          !tappedPile.cards[cardIndex].faceUp) {
+        return;
+      }
+      if (rules.canPickUp(_state, event.pileIndex, cardIndex)) {
+        emit(
+          _snapshotOf(
+            _state,
+            rules,
+            selection: CardSelection(
+              pileIndex: event.pileIndex,
+              cardIndex: cardIndex,
+            ),
+            rejection: current.rejection,
+          ),
+        );
+      } else {
+        sound.play(SoundCue.illegal);
+        emit(
+          _snapshotOf(
+            _state,
+            rules,
+            rejection: MoveRejection(
+              id: ++_rejectionSeq,
+              cards: <Card>[tappedPile.cards[cardIndex]],
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Tapping the same pile as the active selection deselects (same card or
+    // empty space) or switches to a different card in that column.
+    if (event.pileIndex == active.pileIndex) {
+      if (event.cardIndex == null || event.cardIndex == active.cardIndex) {
+        emit(_snapshotOf(_state, rules, rejection: current.rejection));
+        return;
+      }
+      final int cardIndex = event.cardIndex!;
+      if (cardIndex < 0 ||
+          cardIndex >= tappedPile.length ||
+          !tappedPile.cards[cardIndex].faceUp) {
+        emit(_snapshotOf(_state, rules, rejection: current.rejection));
+        return;
+      }
+      if (rules.canPickUp(_state, event.pileIndex, cardIndex)) {
+        emit(
+          _snapshotOf(
+            _state,
+            rules,
+            selection: CardSelection(
+              pileIndex: event.pileIndex,
+              cardIndex: cardIndex,
+            ),
+            rejection: current.rejection,
+          ),
+        );
+      } else {
+        sound.play(SoundCue.illegal);
+        emit(
+          _snapshotOf(
+            _state,
+            rules,
+            rejection: MoveRejection(
+              id: ++_rejectionSeq,
+              cards: <Card>[tappedPile.cards[cardIndex]],
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Source is selected and another pile was tapped: attempt to place it.
+    final Pile source = _state.pileAt(active.pileIndex);
+    if (active.cardIndex < 0 || active.cardIndex >= source.length) {
+      emit(_snapshotOf(_state, rules, rejection: current.rejection));
+      return;
+    }
+    final List<Card> moving = source.cards.sublist(active.cardIndex);
+    final Move move = Move(
+      fromPile: active.pileIndex,
+      toPile: event.pileIndex,
+      cards: moving,
+    );
+    if (_state.tryMove(move, rules)) {
+      _playMoveCue();
+      await _emitAfterMove(emit);
+    } else {
+      sound.play(SoundCue.illegal);
+      emit(
+        _snapshotOf(
+          _state,
+          rules,
+          rejection: MoveRejection(id: ++_rejectionSeq, cards: moving),
+        ),
+      );
+    }
+  }
+
+  void _onSelectionCleared(
+    SelectionCleared event,
+    Emitter<GameBlocState> emit,
+  ) {
+    final GameBlocState current = state;
+    if (current is! GameInProgress || current.selection == null) {
+      return;
+    }
+    emit(_snapshotOf(_state, rules, rejection: current.rejection));
+  }
+
   Future<void> _onDoubleTapRequested(
     DoubleTapRequested event,
     Emitter<GameBlocState> emit,
@@ -198,8 +356,12 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
     if (_solving || state is GameWon) {
       return;
     }
+    final GameInProgress current = state as GameInProgress;
     final Pile source = _state.pileAt(event.fromPile);
     if (source.isEmpty) {
+      if (current.selection != null) {
+        emit(_snapshotOf(_state, rules, rejection: current.rejection));
+      }
       return;
     }
     final int index = event.cardIndex ?? source.length - 1;
@@ -211,6 +373,9 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
         .where((int to) => _state.pileAt(to).kind == PileKind.foundation)
         .toList();
     if (foundations.isEmpty) {
+      if (current.selection != null) {
+        emit(_snapshotOf(_state, rules, rejection: current.rejection));
+      }
       return;
     }
     final Move move = Move(
@@ -344,11 +509,19 @@ class GameBloc extends Bloc<GameEvent, GameBlocState> {
   }
 
   void _onTick(Tick event, Emitter<GameBlocState> emit) {
-    if (state is GameWon) {
+    final GameBlocState current = state;
+    if (current is! GameInProgress) {
       return;
     }
     _state.tick();
-    emit(_snapshotOf(_state, rules));
+    emit(
+      _snapshotOf(
+        _state,
+        rules,
+        selection: current.selection,
+        rejection: current.rejection,
+      ),
+    );
   }
 
   /// After a successful move, emit — recording the win once on the transition

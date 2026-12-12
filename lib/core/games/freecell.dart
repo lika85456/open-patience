@@ -114,6 +114,28 @@ class FreecellRules implements GameRules {
   }
 
   @override
+  bool canPickUp(GameState state, int fromPile, int cardIndex) {
+    if (fromPile < 0 || fromPile >= state.piles.length) {
+      return false;
+    }
+    final Pile source = state.pileAt(fromPile);
+    if (source.isEmpty || cardIndex < 0 || cardIndex >= source.length) {
+      return false;
+    }
+    switch (source.kind) {
+      case PileKind.freecell:
+      case PileKind.foundation:
+        return cardIndex == source.length - 1 && source.cards[cardIndex].faceUp;
+      case PileKind.tableau:
+        final List<Card> cards = source.cards.sublist(cardIndex);
+        return isMovableSequence(cards) && cards.length <= maxMovable(state);
+      case PileKind.stock:
+      case PileKind.waste:
+        return false;
+    }
+  }
+
+  @override
   bool isWon(GameState state) {
     for (int i = firstFoundation; i < firstFoundation + foundationCount; i++) {
       if (state.pileAt(i).length != kingRank) {

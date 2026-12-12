@@ -37,6 +37,9 @@ class CardView extends StatelessWidget {
     this.dragData,
     this.onTap,
     this.onDoubleTap,
+    this.onDragStart,
+    this.selected = false,
+    this.rejected = false,
     super.key,
   });
 
@@ -56,10 +59,18 @@ class CardView extends StatelessWidget {
 
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
+  final VoidCallback? onDragStart;
+  final bool selected;
+  final bool rejected;
 
   @override
   Widget build(BuildContext context) {
-    final Widget face = CardFace(card: card, size: size);
+    final Widget face = CardFace(
+      card: card,
+      size: size,
+      selected: selected,
+      rejected: rejected,
+    );
 
     Widget child = face;
     if (onTap != null || onDoubleTap != null) {
@@ -131,7 +142,10 @@ class CardView extends StatelessWidget {
           ) => Offset(size.width / 2, size.height / 2),
       feedback: _DragFeedback(cards: stack, size: size),
       childWhenDragging: placeholder,
-      onDragStarted: () => scope?.begin(dragData!),
+      onDragStarted: () {
+        onDragStart?.call();
+        scope?.begin(dragData!);
+      },
       // Not `onDragEnd`: Flutter only calls that while this card is still in
       // the tree, and a board change mid-drag (e.g. a second finger drawing
       // over the dragged waste card) can remove it. These two are guaranteed
@@ -256,10 +270,18 @@ class _CardFlipState extends State<CardFlip>
 /// face-up card, or a patterned back for a face-down one. `const`-friendly and
 /// wrapped in [Semantics] so screen readers (and widget tests) can find it.
 class CardFace extends StatelessWidget {
-  const CardFace({required this.card, required this.size, super.key});
+  const CardFace({
+    required this.card,
+    required this.size,
+    this.selected = false,
+    this.rejected = false,
+    super.key,
+  });
 
   final Card card;
   final Size size;
+  final bool selected;
+  final bool rejected;
 
   static const List<String> _rankLabels = <String>[
     '',
@@ -394,8 +416,75 @@ class CardFace extends StatelessWidget {
       math.max(0, size.height - borderWidth - bottomInset - bodyTop),
     );
 
+    final Color? highlightColor = rejected
+        ? GamePalette.cardRed
+        : (selected ? GamePalette.gold : null);
+    final List<BoxShadow> shadows = <BoxShadow>[
+      if (highlightColor != null)
+        BoxShadow(
+          color: highlightColor.withValues(alpha: rejected ? 0.7 : 0.8),
+          blurRadius: 10,
+          spreadRadius: 1.5,
+        ),
+      BoxShadow(
+        color: selected ? Colors.black38 : Colors.black26,
+        blurRadius: selected ? 7 : 3,
+        offset: Offset(0, selected ? 4 : 1.5),
+      ),
+    ];
+
+    final Widget content = Column(
+      children: <Widget>[
+        Padding(
+          padding: EdgeInsets.fromLTRB(sideInset, topInset, sideInset, 0),
+          child: SizedBox(
+            height: headerHeight,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        label,
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontFamily: GameFonts.card,
+                          color: color,
+                          fontSize: size.width * 0.72,
+                          fontWeight: FontWeight.w700,
+                          height: 0.90,
+                          letterSpacing: label == '10' ? -2.5 : -0.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: size.width * 0.015),
+                SuitPip(suit: card.suit, color: color, size: headerPipSize),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SuitPip(suit: card.suit, color: color, size: bodyPipSize),
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Semantics(
       label: _semanticLabel,
+      selected: selected,
       child: Container(
         width: size.width,
         height: size.height,
@@ -403,66 +492,29 @@ class CardFace extends StatelessWidget {
           color: GamePalette.cardFace,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(color: GamePalette.cardBorder, width: borderWidth),
-          boxShadow: const <BoxShadow>[
-            BoxShadow(
-              color: Colors.black26,
-              blurRadius: 3,
-              offset: Offset(0, 1.5),
-            ),
-          ],
+          boxShadow: shadows,
         ),
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: EdgeInsets.fromLTRB(sideInset, topInset, sideInset, 0),
-              child: SizedBox(
-                height: headerHeight,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: <Widget>[
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            label,
-                            textScaler: TextScaler.noScaling,
-                            style: TextStyle(
-                              fontFamily: GameFonts.card,
-                              color: color,
-                              fontSize: size.width * 0.72,
-                              fontWeight: FontWeight.w700,
-                              height: 0.90,
-                              letterSpacing: label == '10' ? -2.5 : -0.5,
-                            ),
-                          ),
+        child: highlightColor == null
+            ? content
+            : Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  content,
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      key: Key(
+                        rejected ? 'card-rejected-ring' : 'card-selected-ring',
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(
+                          math.max(0, radius - borderWidth),
                         ),
+                        border: Border.all(color: highlightColor, width: 3.0),
                       ),
                     ),
-                    SizedBox(width: size.width * 0.015),
-                    SuitPip(suit: card.suit, color: color, size: headerPipSize),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: bottomInset),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SuitPip(
-                    suit: card.suit,
-                    color: color,
-                    size: bodyPipSize,
                   ),
-                ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

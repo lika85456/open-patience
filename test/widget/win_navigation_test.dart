@@ -25,12 +25,11 @@ Finder _kingFace(Suit s) => find.byWidgetPredicate(
       w.card.faceUp,
 );
 
-/// A single tap on a card that also handles double-tap is intentionally
-/// deferred by Flutter's gesture arena until the double-tap window closes, so
-/// the test must let that timer elapse before `onTap` fires.
+/// Sends a top card straight to its foundation via rapid double-tap.
 Future<void> _tapCard(WidgetTester tester, Finder card) async {
   await tester.tap(card);
-  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.tap(card);
   await tester.pumpAndSettle();
 }
 
@@ -65,7 +64,8 @@ Future<void> _openGameOneKingFromWinning(WidgetTester tester) async {
   const List<Suit> suits = Suit.values;
   for (final Suit suit in suits.take(suits.length - 1)) {
     await tester.tap(_kingFace(suit));
-    await tester.pump(const Duration(milliseconds: 350)); // double-tap window
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(_kingFace(suit));
     await tester.pump(const Duration(milliseconds: 300)); // move settles
   }
 }
@@ -122,7 +122,8 @@ void main() {
     await _openGameOneKingFromWinning(tester);
     final Suit lastSuit = Suit.values.last;
     await tester.tap(_kingFace(lastSuit));
-    await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(_kingFace(lastSuit));
     await tester.pump(); // rebuild: GameWon, the cascade begins
 
     // The win overlay is opaque and sits on top of the whole play area, so
@@ -140,7 +141,8 @@ void main() {
       await _openGameOneKingFromWinning(tester);
       final Suit lastSuit = Suit.values.last;
       await tester.tap(_kingFace(lastSuit));
-      await tester.pump(const Duration(milliseconds: 350)); // fire onTap
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(_kingFace(lastSuit));
       await tester.pump(); // rebuild: GameWon, the cascade begins
 
       await tester.pump(GameMotion.winCascadeMinimumBeforeDismiss);

@@ -40,6 +40,10 @@ abstract class GameRules {
   /// of the group first) onto [toPile] is legal in the current [state].
   bool isLegalMove(GameState state, int fromPile, List<Card> cards, int toPile);
 
+  /// Whether the contiguous top group starting at [cardIndex] in [fromPile]
+  /// can be lifted / selected as a source for a move in the current [state].
+  bool canPickUp(GameState state, int fromPile, int cardIndex);
+
   /// Whether [state] is a completed win for this variant.
   bool isWon(GameState state);
 

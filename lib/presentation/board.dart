@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/scheduler.dart';
@@ -123,6 +126,23 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
   /// so it stays identical).
   GameState? _lastCascadeState;
 
+  /// Drives the horizontal invalid-move wiggle on rejected cards. Null when no
+  /// wiggle is running.
+  AnimationController? _wiggleController;
+
+  /// Card keys currently shaking in the active wiggle animation.
+  Set<CardKey> _wiggleKeys = <CardKey>{};
+
+  /// Last [MoveRejection.id] we already animated, so unrelated rebuilds never
+  /// replay an old wiggle.
+  int _lastRejectionId = 0;
+
+  /// Tracks the most recent tap that selected a card so a rapid second tap on
+  /// that same top card acts as double-tap-to-foundation without introducing
+  /// Flutter's 300ms GestureDetector.onDoubleTap lag on single taps.
+  ({int pileIndex, int cardIndex})? _doubleTapArmed;
+  Timer? _doubleTapTimer;
+
   @override
   void initState() {
     super.initState();
@@ -131,8 +151,10 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _disarmDoubleTap();
     _disposeDeal();
     _disposeCascade();
+    _disposeWiggle();
     _cascadeElapsed.dispose();
     super.dispose();
   }
@@ -142,24 +164,45 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     return DragScopeHost(child: _board());
   }
 
+  CardSelection? _selectionOf(GameBlocState s) =>
+      s is GameInProgress ? s.selection : null;
+
+  MoveRejection? _rejectionOf(GameBlocState s) =>
+      s is GameInProgress ? s.rejection : null;
+
   Widget _board() {
     return BlocConsumer<GameBloc, GameBlocState>(
       listenWhen: (GameBlocState previous, GameBlocState current) =>
-          !listEquals(previous.state.piles, current.state.piles),
+          !listEquals(previous.state.piles, current.state.piles) ||
+          _rejectionOf(previous) != _rejectionOf(current),
       listener: (BuildContext context, GameBlocState blocState) {
         final GameState next = blocState.state;
-        final Set<CardKey> moved = _diffMoved(_previous, next);
-        setState(() {
-          _moving
-            ..clear()
-            ..addAll(moved);
-          _previous = next;
-        });
+        final bool pilesChanged =
+            _previous == null || !listEquals(_previous!.piles, next.piles);
+        final MoveRejection? rejection = _rejectionOf(blocState);
+        if (pilesChanged) {
+          final Set<CardKey> moved = _diffMoved(_previous, next);
+          setState(() {
+            _moving
+              ..clear()
+              ..addAll(moved);
+            _previous = next;
+          });
+        }
+        if (rejection != null && rejection.id != _lastRejectionId) {
+          _triggerWiggle(
+            rejection,
+            reduceMotion: MediaQuery.of(context).disableAnimations,
+          );
+        }
       },
       buildWhen: (GameBlocState previous, GameBlocState current) =>
-          !listEquals(previous.state.piles, current.state.piles),
+          !listEquals(previous.state.piles, current.state.piles) ||
+          _selectionOf(previous) != _selectionOf(current) ||
+          _rejectionOf(previous) != _rejectionOf(current),
       builder: (BuildContext context, GameBlocState blocState) {
         final GameState game = blocState.state;
+        final CardSelection? selection = _selectionOf(blocState);
         final MediaQueryData media = MediaQuery.of(context);
         final bool isLandscape = media.orientation == Orientation.landscape;
         final double shortestSide = media.size.shortestSide;
@@ -193,7 +236,7 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
             );
             _syncDeal(game, geometry, reduceMotion);
             _syncCascade(blocState, reduceMotion);
-            return _stack(context, game, geometry, moveDuration);
+            return _stack(context, game, geometry, moveDuration, selection);
           },
         );
       },
@@ -219,6 +262,7 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     GameState game,
     BoardGeometry geometry,
     Duration moveDuration,
+    CardSelection? selection,
   ) {
     final Size cardSize = geometry.cardSize;
     _cardSize = cardSize;
@@ -228,13 +272,34 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
       for (final CardPlacement placement in geometry.cards) placement.key,
     };
     final List<Widget> children = <Widget>[
+      if (selection != null)
+        Positioned.fill(
+          child: GestureDetector(
+            key: const Key('board-selection-dismiss'),
+            behavior: HitTestBehavior.translucent,
+            onTap: () => _clearSelection(context),
+          ),
+        ),
       for (final TrayPlacement tray in geometry.trays)
         Positioned.fromRect(
           rect: tray.rect,
           child: IgnorePointer(child: ZoneTray(kind: tray.kind)),
         ),
+      // While a source card is selected, tapping anywhere in a pile's drop
+      // region (including empty green felt below a short tableau column) tries
+      // to place the selected cards onto that pile.
+      if (selection != null)
+        for (final MapEntry<int, Rect> entry in geometry.dropTargets.entries)
+          Positioned.fromRect(
+            rect: entry.value,
+            child: GestureDetector(
+              key: Key('tap-target-${entry.key}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _tapPileTarget(context, entry.key),
+            ),
+          ),
       for (final SlotPlacement slot in geometry.slots)
-        _positionedSlot(context, slot, cardSize),
+        _positionedSlot(context, slot, cardSize, selection: selection),
       for (final CardPlacement placement in _paintOrdered(geometry))
         _positionedCard(
           context,
@@ -243,6 +308,7 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
           geometry,
           cardSize,
           moveDuration,
+          selection: selection,
         ),
       for (final MapEntry<int, Rect> entry in geometry.dropTargets.entries)
         _positionedDropTarget(context, entry.key, entry.value),
@@ -320,21 +386,27 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
   Widget _positionedSlot(
     BuildContext context,
     SlotPlacement slot,
-    Size cardSize,
-  ) {
+    Size cardSize, {
+    required CardSelection? selection,
+  }) {
+    final VoidCallback? onTap;
+    if (slot.kind == PileKind.stock) {
+      onTap = () => _tapPileTarget(context, slot.pileIndex);
+    } else if (selection != null) {
+      onTap = () => _tapPileTarget(context, slot.pileIndex);
+    } else {
+      onTap = null;
+    }
     return Positioned.fromRect(
       rect: slot.rect,
-      child: SlotPlaceholder(
-        kind: slot.kind,
-        cardSize: cardSize,
-        onTap: slot.kind == PileKind.stock
-            ? () => context.read<GameBloc>().add(
-                TapMoveRequested(fromPile: slot.pileIndex),
-              )
-            : null,
-      ),
+      child: SlotPlaceholder(kind: slot.kind, cardSize: cardSize, onTap: onTap),
     );
   }
+
+  bool _isSelected(CardPlacement placement, CardSelection? selection) =>
+      selection != null &&
+      placement.pileIndex == selection.pileIndex &&
+      placement.indexInPile >= selection.cardIndex;
 
   Widget _positionedCard(
     BuildContext context,
@@ -342,11 +414,15 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     GameState game,
     BoardGeometry geometry,
     Size cardSize,
-    Duration moveDuration,
-  ) {
+    Duration moveDuration, {
+    required CardSelection? selection,
+  }) {
     final Pile pile = game.pileAt(placement.pileIndex);
     final CardKey key = placement.key;
     final bool isMoving = _moving.contains(key);
+    final bool isSelected = _isSelected(placement, selection);
+    final bool isWiggling =
+        _wiggleController != null && _wiggleKeys.contains(key);
     // A just-dropped card is seeded at its release point for one zero-duration
     // frame, then released so the next build tweens release→target.
     final Offset? settle = _settleFrom[key];
@@ -371,6 +447,8 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
       delay: dealDelay,
       builder: (BuildContext context, bool isDealing) {
         final Offset? dealOrigin = isDealing ? dealOriginOf(geometry) : null;
+        final double restTop =
+            placement.rect.top - (isSelected ? GameMotion.selectionLift : 0);
         return AnimatedPositioned(
           duration: isSettling ? Duration.zero : moveDuration,
           curve: GameMotion.moveCurve,
@@ -379,7 +457,7 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
               : (dealOrigin != null ? dealOrigin.dx : placement.rect.left),
           top: isSettling
               ? settle.dy
-              : (dealOrigin != null ? dealOrigin.dy : placement.rect.top),
+              : (dealOrigin != null ? dealOrigin.dy : restTop),
           width: placement.rect.width,
           height: placement.rect.height,
           onEnd: isSettling
@@ -393,6 +471,9 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
             geometry,
             cardSize,
             isDealing: isDealing,
+            selection: selection,
+            isSelected: isSelected,
+            isWiggling: isWiggling,
           ),
         );
       },
@@ -409,6 +490,9 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     BoardGeometry geometry,
     Size cardSize, {
     required bool isDealing,
+    required CardSelection? selection,
+    required bool isSelected,
+    required bool isWiggling,
   }) {
     // While a card waits at the fly-from origin it shows its back, so the deck
     // building up at the origin never flashes a face-up card. Crucially this is
@@ -422,7 +506,15 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
         : placement.card;
     final Widget faceChild = isDealing
         ? CardFace(card: placement.card.faceDownCard, size: cardSize)
-        : _cardWidgetFor(context, placement, pile, cardSize);
+        : _cardWidgetFor(
+            context,
+            placement,
+            pile,
+            cardSize,
+            selection: selection,
+            selected: isSelected,
+            rejected: isWiggling,
+          );
     // CardFlip sits at this faceUp-invariant position (its ValueKey is stable
     // across the CardFace↔CardView swap that a draw / reveal / deal triggers) so
     // it persists and can animate the orientation change. The gesture and
@@ -430,7 +522,7 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     // at rest, so drag and taps are unaffected. The face sits in its own
     // RepaintBoundary, so moving, flipping or tumbling a card only re-composites
     // its layer instead of repainting every card on the board.
-    final Widget flip = CardFlip(
+    Widget content = CardFlip(
       key: ValueKey<String>(
         'flip-${placement.card.suit.name}-${placement.card.rank}-${placement.card.deckId}',
       ),
@@ -438,17 +530,33 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
       size: cardSize,
       child: RepaintBoundary(child: faceChild),
     );
+    if (isWiggling && _wiggleController != null) {
+      final AnimationController controller = _wiggleController!;
+      content = AnimatedBuilder(
+        key: const Key('card-wiggle'),
+        animation: controller,
+        child: content,
+        builder: (BuildContext context, Widget? child) {
+          final double t = controller.value;
+          final double dx =
+              math.sin(t * 2 * math.pi * GameMotion.wiggleCycles) *
+              (1 - t) *
+              GameMotion.wiggleAmplitude;
+          return Transform.translate(offset: Offset(dx, 0), child: child);
+        },
+      );
+    }
     if (_cascadeTicker == null || pile.kind != PileKind.foundation) {
-      return flip;
+      return content;
     }
     // The win cascade offsets and tilts foundation cards as they tumble off
     // the board. It listens to the cascade clock directly, so each tick only
-    // updates this transform — the card subtree ([flip]) is not rebuilt.
+    // updates this transform — the card subtree ([content]) is not rebuilt.
     final Rect origin = placement.rect;
     final CardKey key = placement.key;
     return ValueListenableBuilder<Duration>(
       valueListenable: _cascadeElapsed,
-      child: flip,
+      child: content,
       builder: (BuildContext context, Duration elapsed, Widget? child) {
         return Transform.translate(
           offset: _cascadeSequence.offsetAt(
@@ -597,28 +705,74 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     ticker.dispose();
   }
 
+  /// Plays the damped horizontal wiggle on [rejection.cards]. Skipped under
+  /// reduce-motion so no animation runs or gets stuck.
+  void _triggerWiggle(MoveRejection rejection, {required bool reduceMotion}) {
+    _lastRejectionId = rejection.id;
+    if (reduceMotion || rejection.cards.isEmpty) {
+      _disposeWiggle();
+      return;
+    }
+    _disposeWiggle();
+    final AnimationController controller = AnimationController(
+      vsync: this,
+      duration: GameMotion.wiggle,
+    );
+    setState(() {
+      _wiggleKeys = rejection.cards.map(CardKey.of).toSet();
+      _wiggleController = controller;
+    });
+    controller.addStatusListener(_onWiggleStatus);
+    controller.forward();
+  }
+
+  void _onWiggleStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted) {
+        return;
+      }
+      setState(_disposeWiggle);
+    });
+  }
+
+  void _disposeWiggle() {
+    final AnimationController? controller = _wiggleController;
+    _wiggleKeys = <CardKey>{};
+    if (controller == null) {
+      return;
+    }
+    _wiggleController = null;
+    controller.removeStatusListener(_onWiggleStatus);
+    controller.dispose();
+  }
+
   /// Replicates `PileView`'s per-kind card interactivity:
   /// - **stock:** a face-down back forwarding the recycle/draw tap;
   /// - **waste:** the top card is an interactive [CardView], older fanned cards
   ///   (and the hidden backing card) are plain [CardFace]s;
   /// - **foundation / free cell:** the (only) top card is interactive;
-  /// - **tableau:** face-up cards are draggable (the whole run rides along),
-  ///   with tap/double-tap only on the top face-up card; face-down cards are
-  ///   plain [CardFace]s.
+  /// - **tableau:** every face-up card is draggable and tap-selectable (the
+  ///   whole run rides along); face-down cards stay plain [CardFace]s unless a
+  ///   selection is active, in which case tapping them targets the column.
   Widget _cardWidgetFor(
     BuildContext context,
     CardPlacement placement,
     Pile pile,
-    Size cardSize,
-  ) {
+    Size cardSize, {
+    required CardSelection? selection,
+    required bool selected,
+    required bool rejected,
+  }) {
     final int idx = placement.pileIndex;
     final int cardIndex = placement.indexInPile;
     switch (pile.kind) {
       case PileKind.stock:
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () =>
-              context.read<GameBloc>().add(TapMoveRequested(fromPile: idx)),
+          onTap: () => _tapPileTarget(context, idx),
           child: CardFace(card: placement.card.faceDownCard, size: cardSize),
         );
       case PileKind.waste:
@@ -628,13 +782,21 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
         return CardView(
           card: placement.card,
           size: cardSize,
+          selected: selected,
+          rejected: rejected,
           dragData: CardDragData(
             fromPile: idx,
             cardIndex: cardIndex,
             cards: <Card>[placement.card],
           ),
-          onTap: () => _tap(context, idx, cardIndex),
-          onDoubleTap: () => _doubleTap(context, idx, cardIndex),
+          onDragStart: () => _clearSelection(context),
+          onTap: () => _tapCard(
+            context,
+            idx,
+            cardIndex,
+            isTop: true,
+            selection: selection,
+          ),
         );
       case PileKind.foundation:
       case PileKind.freecell:
@@ -648,30 +810,52 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
         return CardView(
           card: placement.card,
           size: cardSize,
+          selected: selected,
+          rejected: rejected,
           dragData: CardDragData(
             fromPile: idx,
             cardIndex: cardIndex,
             cards: <Card>[placement.card],
           ),
-          onTap: () => _tap(context, idx, cardIndex),
-          onDoubleTap: () => _doubleTap(context, idx, cardIndex),
+          onDragStart: () => _clearSelection(context),
+          onTap: () => _tapCard(
+            context,
+            idx,
+            cardIndex,
+            isTop: true,
+            selection: selection,
+          ),
         );
       case PileKind.tableau:
         if (!placement.card.faceUp) {
-          return CardFace(card: placement.card, size: cardSize);
+          final Widget face = CardFace(card: placement.card, size: cardSize);
+          if (selection == null) {
+            return face;
+          }
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _tapPileTarget(context, idx),
+            child: face,
+          );
         }
         return CardView(
           card: placement.card,
           size: cardSize,
+          selected: selected,
+          rejected: rejected,
           dragData: CardDragData(
             fromPile: idx,
             cardIndex: cardIndex,
             cards: pile.cards.sublist(cardIndex),
           ),
-          onTap: placement.isTop ? () => _tap(context, idx, cardIndex) : null,
-          onDoubleTap: placement.isTop
-              ? () => _doubleTap(context, idx, cardIndex)
-              : null,
+          onDragStart: () => _clearSelection(context),
+          onTap: () => _tapCard(
+            context,
+            idx,
+            cardIndex,
+            isTop: placement.isTop,
+            selection: selection,
+          ),
         );
     }
   }
@@ -683,16 +867,61 @@ class _BoardState extends State<Board> with TickerProviderStateMixin {
     return rules is KlondikeRules ? rules.drawCount : 1;
   }
 
-  void _tap(BuildContext context, int pileIndex, int cardIndex) {
+  void _armDoubleTap(int pileIndex, int cardIndex) {
+    _disarmDoubleTap();
+    _doubleTapArmed = (pileIndex: pileIndex, cardIndex: cardIndex);
+    _doubleTapTimer = Timer(GameMotion.doubleTapWindow, () {
+      _doubleTapArmed = null;
+      _doubleTapTimer = null;
+    });
+  }
+
+  void _disarmDoubleTap() {
+    _doubleTapTimer?.cancel();
+    _doubleTapTimer = null;
+    _doubleTapArmed = null;
+  }
+
+  void _tapCard(
+    BuildContext context,
+    int pileIndex,
+    int cardIndex, {
+    required bool isTop,
+    required CardSelection? selection,
+  }) {
+    final ({int pileIndex, int cardIndex})? armed = _doubleTapArmed;
+    if (isTop &&
+        selection != null &&
+        selection.pileIndex == pileIndex &&
+        selection.cardIndex == cardIndex &&
+        armed != null &&
+        armed.pileIndex == pileIndex &&
+        armed.cardIndex == cardIndex) {
+      _disarmDoubleTap();
+      context.read<GameBloc>().add(
+        DoubleTapRequested(fromPile: pileIndex, cardIndex: cardIndex),
+      );
+      return;
+    }
+
+    if (selection == null && isTop) {
+      _armDoubleTap(pileIndex, cardIndex);
+    } else {
+      _disarmDoubleTap();
+    }
     context.read<GameBloc>().add(
-      TapMoveRequested(fromPile: pileIndex, cardIndex: cardIndex),
+      PileTapped(pileIndex: pileIndex, cardIndex: cardIndex),
     );
   }
 
-  void _doubleTap(BuildContext context, int pileIndex, int cardIndex) {
-    context.read<GameBloc>().add(
-      DoubleTapRequested(fromPile: pileIndex, cardIndex: cardIndex),
-    );
+  void _tapPileTarget(BuildContext context, int pileIndex) {
+    _disarmDoubleTap();
+    context.read<GameBloc>().add(PileTapped(pileIndex: pileIndex));
+  }
+
+  void _clearSelection(BuildContext context) {
+    _disarmDoubleTap();
+    context.read<GameBloc>().add(const SelectionCleared());
   }
 
   /// Routes a dropped card to the [GameBloc]. [globalDrop] is the drop's global

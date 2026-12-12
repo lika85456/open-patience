@@ -157,7 +157,8 @@ void main() {
     );
 
     await tester.tap(_cardFace(Suit.spades, aceRank));
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('tap-target-2')));
     await tester.pumpAndSettle();
 
     expect(bloc.state.state.pileAt(6).isEmpty, isTrue);
