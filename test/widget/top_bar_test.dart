@@ -8,6 +8,7 @@ import 'package:open_patience/core/pile.dart';
 import 'package:open_patience/persistence/records_repository.dart';
 import 'package:open_patience/persistence/shared_prefs_records_repository.dart';
 import 'package:open_patience/presentation/bloc/game_bloc.dart';
+import 'package:open_patience/ui/theme/game_palette.dart';
 import 'package:open_patience/ui/top_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -79,6 +80,45 @@ void main() {
 
       expect(_iconButton(tester, 'Undo').onPressed, isNull);
       expect(_iconButton(tester, 'Redo').onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'top bar buttons use visible disabled contrast and 44dp+ targets',
+    (WidgetTester tester) async {
+      final RecordsRepository repo = await _repo();
+      final GameBloc bloc = GameBloc(
+        variant: 'klondike-draw1',
+        repository: repo,
+        seed: 1,
+        state: _wonBoardWithHistory(),
+      );
+      addTearDown(bloc.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BlocProvider<GameBloc>.value(
+              value: bloc,
+              child: TopBar(onMenu: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final IconButton undo = _iconButton(tester, 'Undo');
+      final IconButton redo = _iconButton(tester, 'Redo');
+      expect(undo.disabledColor, GamePalette.controlDisabledIcon);
+      expect(redo.disabledColor, GamePalette.controlDisabledIcon);
+      expect(
+        tester.getSize(find.byTooltip('Menu')).width,
+        greaterThanOrEqualTo(44),
+      );
+      expect(
+        tester.getSize(find.byTooltip('Undo')).width,
+        greaterThanOrEqualTo(44),
+      );
     },
   );
 }

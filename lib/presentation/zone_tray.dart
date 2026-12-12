@@ -21,7 +21,7 @@ class ZoneTray extends StatelessWidget {
         color: foundation
             ? GamePalette.foundationTrayFill
             : GamePalette.parkingTrayFill,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: foundation
               ? GamePalette.foundationTrayBorder

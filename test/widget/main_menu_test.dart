@@ -6,6 +6,7 @@ import 'package:open_patience/persistence/records_repository.dart';
 import 'package:open_patience/persistence/shared_prefs_records_repository.dart';
 import 'package:open_patience/presentation/board.dart';
 import 'package:open_patience/ui/main_menu_screen.dart';
+import 'package:open_patience/ui/theme/game_palette.dart';
 import 'package:open_patience/ui/widgets/menu_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -202,4 +203,25 @@ void main() {
     await tester.pump();
     expect(find.text('Debug mode enabled'), findsOneWidget);
   });
+
+  testWidgets(
+    'section headings use high-contrast gold on the felt background',
+    (WidgetTester tester) async {
+      final RecordsRepository repo = await _repo();
+      await repo.saveGame(
+        variant: 'freecell',
+        seed: 9,
+        state: GameState.newGame(GameRegistry.rulesFor('freecell'), seed: 9),
+      );
+      await tester.pumpWidget(_host(MainMenuScreen(repository: repo)));
+      await tester.pumpAndSettle();
+
+      final Text gamesHeading = tester.widget<Text>(find.text('Games'));
+      final Text continueHeading = tester.widget<Text>(
+        find.text('Continue playing'),
+      );
+      expect(gamesHeading.style?.color, GamePalette.sectionHeading);
+      expect(continueHeading.style?.color, GamePalette.sectionHeading);
+    },
+  );
 }

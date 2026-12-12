@@ -68,8 +68,12 @@ class SlotPlaceholder extends StatelessWidget {
   Widget? _slotMarker() {
     switch (kind) {
       case PileKind.stock:
-        return const Center(
-          child: Icon(Icons.refresh, color: GamePalette.gold),
+        return Center(
+          child: Icon(
+            Icons.refresh,
+            color: GamePalette.gold,
+            size: cardSize.width * 0.44,
+          ),
         );
       case PileKind.foundation:
         return Center(child: _foundationMarker());

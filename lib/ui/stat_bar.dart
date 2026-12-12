@@ -42,7 +42,7 @@ class StatBar extends StatelessWidget {
           return pills;
         }
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: pills,
         );
       },

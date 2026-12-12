@@ -88,10 +88,11 @@ class GamePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.28),
+        color: GamePalette.controlFill,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: GamePalette.pillBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -103,9 +104,33 @@ class GamePill extends StatelessWidget {
             style: const TextStyle(
               color: GamePalette.gold,
               fontWeight: FontWeight.w700,
+              fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A high-contrast section heading placed directly on the green felt.
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontFamily: GameFonts.display,
+          color: GamePalette.sectionHeading,
+          fontSize: 16,
+          letterSpacing: 0.6,
+        ),
       ),
     );
   }

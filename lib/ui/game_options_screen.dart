@@ -10,6 +10,7 @@ import '../presentation/bloc/game_bloc.dart';
 import '../presentation/sound/sound_effects.dart';
 import 'game_screen.dart';
 import 'records_screen.dart';
+import 'theme/game_palette.dart';
 import 'theme/widgets.dart';
 import 'variant_labels.dart';
 
@@ -178,6 +179,7 @@ class _VariantRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppStrings s = S(context);
     return Card(
+      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -185,10 +187,19 @@ class _VariantRow extends StatelessWidget {
           children: <Widget>[
             Text(
               variantShortLabel(variant, s),
-              style: Theme.of(context).textTheme.titleLarge,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: GamePalette.feltGreenDark,
+              ),
             ),
-            Text(variantDescriptor(variant, s)),
-            const SizedBox(height: 12),
+            const SizedBox(height: 2),
+            Text(
+              variantDescriptor(variant, s),
+              style: TextStyle(
+                color: GamePalette.cardInk.withValues(alpha: 0.78),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 14),
             FutureBuilder<bool>(
               future: hasSave,
               builder: (BuildContext context, AsyncSnapshot<bool> snapshot) {

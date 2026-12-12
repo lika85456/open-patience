@@ -45,25 +45,27 @@ class TopBar extends StatelessWidget {
                 // not solvable it renders nothing and takes no space.
                 SolveReveal(
                   visible: _canSolve(state),
-                  child: IconButton(
-                    tooltip: S(context).solve,
-                    color: GamePalette.gold,
-                    icon: const Icon(Icons.auto_fix_high),
-                    onPressed: () => bloc.add(const AutoSolveRequested()),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _BarActionButton(
+                      tooltip: S(context).solve,
+                      icon: Icons.auto_fix_high,
+                      highlighted: true,
+                      onPressed: () => bloc.add(const AutoSolveRequested()),
+                    ),
                   ),
                 ),
-                IconButton(
+                _BarActionButton(
                   tooltip: S(context).undo,
-                  color: GamePalette.gold,
-                  icon: const Icon(Icons.undo),
+                  icon: Icons.undo,
                   onPressed: !won && state.state.canUndo
                       ? () => bloc.add(const UndoRequested())
                       : null,
                 ),
-                IconButton(
+                const SizedBox(width: 8),
+                _BarActionButton(
                   tooltip: S(context).redo,
-                  color: GamePalette.gold,
-                  icon: const Icon(Icons.redo),
+                  icon: Icons.redo,
                   onPressed: !won && state.state.canRedo
                       ? () => bloc.add(const RedoRequested())
                       : null,
@@ -75,7 +77,7 @@ class TopBar extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: center == null
           ? bar
           : Stack(
@@ -89,6 +91,54 @@ class TopBar extends StatelessWidget {
 bool _canSolve(GameBlocState state) =>
     state is GameInProgress && state.canAutoSolve;
 
+class _BarActionButton extends StatelessWidget {
+  const _BarActionButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.highlighted = false,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool enabled = onPressed != null;
+    final Color fill = highlighted
+        ? GamePalette.gold
+        : (enabled ? GamePalette.controlFill : GamePalette.controlDisabledFill);
+    final Color foreground = highlighted
+        ? GamePalette.feltGreenDark
+        : GamePalette.gold;
+
+    return Material(
+      color: fill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: highlighted
+              ? GamePalette.gold
+              : (enabled ? GamePalette.pillBorder : Colors.transparent),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IconButton(
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        iconSize: 24,
+        color: foreground,
+        disabledColor: GamePalette.controlDisabledIcon,
+        icon: Icon(icon),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
 class _MenuButton extends StatelessWidget {
   const _MenuButton({required this.onMenu});
 
@@ -98,6 +148,7 @@ class _MenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: GamePalette.gold,
+      elevation: 2,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -105,9 +156,9 @@ class _MenuButton extends StatelessWidget {
         child: Tooltip(
           message: S(context).menu,
           child: const SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(Icons.menu, color: GamePalette.feltGreenDark),
+            width: 44,
+            height: 44,
+            child: Icon(Icons.menu, size: 26, color: GamePalette.feltGreenDark),
           ),
         ),
       ),

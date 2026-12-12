@@ -9,9 +9,11 @@ import '../persistence/records_repository.dart';
 import '../persistence/settings_repository.dart';
 import '../presentation/bloc/game_bloc.dart';
 import '../presentation/sound/sound_effects.dart';
+import '../presentation/suit_pip.dart';
 import 'debug_deals.dart';
 import 'game_options_screen.dart';
 import 'game_screen.dart';
+import 'theme/game_fonts.dart';
 import 'theme/game_palette.dart';
 import 'theme/widgets.dart';
 import 'variant_labels.dart';
@@ -169,26 +171,91 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                         onResume: (SavedGame s) => _resume(context, s),
                         onDelete: _deleteSave,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          S(context).games,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      for (final Game game in GameCatalog.games)
-                        Card(
-                          child: ListTile(
-                            title: Text(gameTitle(game.id, S(context))),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => _openGame(context, game.id),
-                          ),
+                      SectionHeading(S(context).games),
+                      for (int i = 0; i < GameCatalog.games.length; i++)
+                        _GameTile(
+                          title: gameTitle(GameCatalog.games[i].id, S(context)),
+                          suitIndex: i,
+                          onTap: () =>
+                              _openGame(context, GameCatalog.games[i].id),
                         ),
                     ],
                   ),
                 ),
               ),
               const GameSignature(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GameTile extends StatelessWidget {
+  const _GameTile({
+    required this.title,
+    required this.suitIndex,
+    required this.onTap,
+  });
+
+  final String title;
+  final int suitIndex;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool redSuit = suitIndex % 2 == 1;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: GamePalette.feltGreenMid.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: SuitPip.index(
+                    index: suitIndex,
+                    color: redSuit
+                        ? GamePalette.cardRed
+                        : GamePalette.feltGreenDark,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontFamily: GameFonts.display,
+                    color: GamePalette.feltGreenDark,
+                    fontSize: 20,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: GamePalette.gold.withValues(alpha: 0.28),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.chevron_right,
+                  color: GamePalette.feltGreenDark,
+                ),
+              ),
             ],
           ),
         ),
@@ -220,13 +287,7 @@ class _ContinueSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            S(context).continuePlaying,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
+        SectionHeading(S(context).continuePlaying),
         for (final SavedGame saved in saves)
           Dismissible(
             key: ValueKey<String>('continue-${saved.variant}'),
@@ -241,18 +302,60 @@ class _ContinueSection extends StatelessWidget {
               child: const Icon(Icons.delete, color: GamePalette.cardRed),
             ),
             child: Card(
-              child: ListTile(
-                title: Text(variantTitle(saved.variant)),
-                subtitle: Text(
-                  '${formatDuration(saved.state.elapsedSeconds)} · '
-                  '${formatMoves(saved.state.moveCount, S(context))}',
-                ),
-                trailing: TextButton.icon(
-                  onPressed: () => onResume(saved),
-                  icon: const Icon(Icons.play_arrow),
-                  label: Text(S(context).resume),
-                ),
+              margin: const EdgeInsets.only(bottom: 10),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
                 onTap: () => onResume(saved),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Text(
+                              variantTitle(saved.variant, S(context)),
+                              style: const TextStyle(
+                                color: GamePalette.cardInk,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${formatDuration(saved.state.elapsedSeconds)} · '
+                              '${formatMoves(saved.state.moveCount, S(context))}',
+                              style: TextStyle(
+                                color: GamePalette.cardInk.withValues(
+                                  alpha: 0.72,
+                                ),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        onPressed: () => onResume(saved),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                        ),
+                        icon: const Icon(Icons.play_arrow, size: 20),
+                        label: Text(S(context).resume),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
