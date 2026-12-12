@@ -83,9 +83,9 @@ done
 APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner 2>/dev/null | sort -V | tail -n1 || true)"
 if [ -n "$APKSIGNER" ]; then
   if command -v java >/dev/null 2>&1; then
-    "$APKSIGNER" verify --print-certs "$OUT_DIR/open-patience-czech-arm64-v8a.apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+    bash "$APKSIGNER" verify --print-certs "$OUT_DIR/open-patience-czech-arm64-v8a.apk" | grep -E "certificate (DN|SHA-256)"
   elif command -v nix >/dev/null 2>&1; then
-    nix shell nixpkgs#jdk21 -c "$APKSIGNER" verify --print-certs "$OUT_DIR/open-patience-czech-arm64-v8a.apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+    nix shell nixpkgs#jdk21 -c bash "$APKSIGNER" verify --print-certs "$OUT_DIR/open-patience-czech-arm64-v8a.apk" | grep -E "certificate (DN|SHA-256)"
   fi
 fi
 
