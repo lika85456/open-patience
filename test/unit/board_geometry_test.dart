@@ -312,10 +312,13 @@ void main() {
   });
 
   group('waste fan', () {
-    test('draw-3 waste fans the last three cards left-to-right', () {
+    test('draw-3 waste fans right-to-left beside the right-hand stock', () {
       final GameState g3 = GameState(
         piles: <Pile>[
-          Pile(kind: PileKind.stock),
+          Pile(
+            kind: PileKind.stock,
+            cards: const <Card>[Card(suit: Suit.clubs, rank: 9)],
+          ),
           Pile(
             kind: PileKind.waste,
             cards: <Card>[
@@ -339,11 +342,64 @@ void main() {
         isLandscape: false,
         wasteVisibleCount: 3,
       );
+      final double xStock = _rectOf(g, Suit.clubs, 9).left;
       final double x2 = _rectOf(g, Suit.clubs, 2).left;
       final double x3 = _rectOf(g, Suit.clubs, 3).left;
       final double x4 = _rectOf(g, Suit.clubs, 4).left;
-      expect(x3, greaterThan(x2));
-      expect(x4, greaterThan(x3));
+      // Stock sits at the far right, waste sits to its left and fans leftward
+      // into the open gap so the playable top card (4) is completely exposed.
+      expect(xStock, greaterThan(x2));
+      expect(x3, lessThan(x2));
+      expect(x4, lessThan(x3));
+      expect(
+        _trayOf(g, TrayKind.foundation).right,
+        lessThanOrEqualTo(_trayOf(g, TrayKind.parking).left + 0.5),
+      );
+    });
+
+    test('tablet landscape fans draw-3 waste downward on the right edge', () {
+      final GameState g3 = GameState(
+        piles: <Pile>[
+          Pile(
+            kind: PileKind.stock,
+            cards: const <Card>[Card(suit: Suit.clubs, rank: 9)],
+          ),
+          Pile(
+            kind: PileKind.waste,
+            cards: <Card>[
+              _up(Suit.clubs, 2),
+              _up(Suit.clubs, 3),
+              _up(Suit.clubs, 4),
+            ],
+          ),
+          Pile(kind: PileKind.foundation),
+          Pile(kind: PileKind.foundation),
+          Pile(kind: PileKind.foundation),
+          Pile(kind: PileKind.foundation),
+          for (int i = 0; i < 7; i++) Pile(kind: PileKind.tableau),
+        ],
+      );
+      final BoardGeometry g = BoardGeometry.resolve(
+        game: g3,
+        width: 1200,
+        height: 800,
+        shortestSide: 800,
+        isLandscape: true,
+        wasteVisibleCount: 3,
+      );
+      final double y2 = _rectOf(g, Suit.clubs, 2).top;
+      final double y3 = _rectOf(g, Suit.clubs, 3).top;
+      final double y4 = _rectOf(g, Suit.clubs, 4).top;
+      expect(y3, greaterThan(y2));
+      expect(y4, greaterThan(y3));
+      expect(
+        _trayOf(g, TrayKind.foundation).right,
+        lessThanOrEqualTo(_trayOf(g, TrayKind.parking).left + 0.5),
+      );
+      for (final CardPlacement p in g.cards) {
+        expect(p.rect.right, lessThanOrEqualTo(1200 + 0.5));
+        expect(p.rect.bottom, lessThanOrEqualTo(800 + 0.5));
+      }
     });
   });
 
@@ -433,7 +489,28 @@ void main() {
         lessThanOrEqualTo(_rectOf(g, Suit.spades, 5).top + 0.5),
       );
       expect((foundationTray.top - parkingTray.top).abs(), lessThan(0.5));
-      // Side by side, not overlapping.
+      // Side by side, not overlapping: in Klondike, foundations sit on the
+      // left and the stock+waste parking tray sits on the right.
+      expect(foundationTray.right, lessThanOrEqualTo(parkingTray.left + 0.5));
+      // Stock is at the far right edge, to the right of the waste slot.
+      final Rect wasteSlot = g.slots
+          .firstWhere((SlotPlacement s) => s.kind == PileKind.waste)
+          .rect;
+      expect(_rectOf(g, Suit.clubs, 9).left, greaterThan(wasteSlot.left));
+    });
+
+    test('portrait single-row top (FreeCell): free cells sit left of '
+        'foundations without overlap', () {
+      final BoardGeometry g = BoardGeometry.resolve(
+        game: _freecell(),
+        width: 400,
+        height: 800,
+        shortestSide: 400,
+        isLandscape: false,
+        wasteVisibleCount: 1,
+      );
+      final Rect foundationTray = _trayOf(g, TrayKind.foundation);
+      final Rect parkingTray = _trayOf(g, TrayKind.parking);
       expect(parkingTray.right, lessThanOrEqualTo(foundationTray.left + 0.5));
     });
 

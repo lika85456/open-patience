@@ -229,6 +229,9 @@ class BoardGeometry {
   }
 }
 
+/// Direction in which a multi-card waste pile fans its visible draws.
+enum _WasteFanDirection { right, left, down }
+
 /// Mutable accumulator that walks the piles and records placements. Kept
 /// private: callers only ever see the immutable [BoardGeometry].
 class _Builder {
@@ -271,6 +274,12 @@ class _Builder {
 
   double get _cardW => metrics.cardSize.width;
   double get _cardH => metrics.cardSize.height;
+
+  /// Klondike places its stock+waste deck on the right edge (with foundations
+  /// on the left), while FreeCell and Spider keep their existing orientation.
+  bool get _deckOnRight =>
+      upper.any((int i) => game.pileAt(i).kind == PileKind.stock) &&
+      upper.any((int i) => game.pileAt(i).kind == PileKind.waste);
 
   /// Records a single-card pile (stock/foundation/free-cell) at [origin], with
   /// its slot marker beneath (see [SlotPlacement]). Returns the board-local
@@ -336,7 +345,11 @@ class _Builder {
   /// Records the waste's fanned cards (last [wasteVisibleCount] + a backing
   /// card when older draws remain), mirroring PileView._wasteFan. Returns the
   /// board-local rect the fan occupies.
-  Rect _placeWaste(int pileIndex, Offset origin) {
+  Rect _placeWaste(
+    int pileIndex,
+    Offset origin, {
+    _WasteFanDirection direction = _WasteFanDirection.right,
+  }) {
     final Pile pile = game.pileAt(pileIndex);
     final Rect slotRect = origin & metrics.cardSize;
     slots.add(
@@ -347,7 +360,14 @@ class _Builder {
       return slotRect;
     }
     final int visible = math.min(wasteVisibleCount, pile.length);
-    final double step = _cardW * BoardGeometry._wasteStep;
+    final double dxStep = switch (direction) {
+      _WasteFanDirection.right => _cardW * BoardGeometry._wasteStep,
+      _WasteFanDirection.left => -_cardW * BoardGeometry._wasteStep,
+      _WasteFanDirection.down => 0,
+    };
+    final double dyStep = direction == _WasteFanDirection.down
+        ? _cardH * BoardGeometry._wasteStep
+        : 0;
     final int oldestVisible = pile.length - visible;
     final int topIndex = pile.length - 1;
 
@@ -365,7 +385,7 @@ class _Builder {
     }
     for (int i = 0; i < visible; i++) {
       final int idx = oldestVisible + i;
-      final Offset o = origin.translate(step * i, 0);
+      final Offset o = origin.translate(dxStep * i, dyStep * i);
       cards.add(
         CardPlacement(
           card: pile.cards[idx],
@@ -376,8 +396,18 @@ class _Builder {
         ),
       );
     }
-    final double fanWidth = _cardW + step * (visible - 1);
-    final Rect fanRect = origin & Size(fanWidth, _cardH);
+    final Rect fanRect = switch (direction) {
+      _WasteFanDirection.right =>
+        origin & Size(_cardW + dxStep * (visible - 1), _cardH),
+      _WasteFanDirection.left => Rect.fromLTWH(
+        origin.dx + dxStep * (visible - 1),
+        origin.dy,
+        _cardW - dxStep * (visible - 1),
+        _cardH,
+      ),
+      _WasteFanDirection.down =>
+        origin & Size(_cardW, _cardH + dyStep * (visible - 1)),
+    };
     dropTargets[pileIndex] = fanRect;
     return fanRect;
   }
@@ -486,12 +516,17 @@ class _Builder {
 
   /// Places [indices] left-to-right from ([x], [y]), each [_cardW] + [_pad]
   /// apart, and returns the union of the rects they occupy (null if empty).
-  Rect? _placeHorizontalGroup(List<int> indices, double x, double y) {
+  Rect? _placeHorizontalGroup(
+    List<int> indices,
+    double x,
+    double y, {
+    _WasteFanDirection wasteDirection = _WasteFanDirection.right,
+  }) {
     Rect? bounds;
     double cx = x;
     for (final int i in indices) {
       final Rect r = game.pileAt(i).kind == PileKind.waste
-          ? _placeWaste(i, Offset(cx, y))
+          ? _placeWaste(i, Offset(cx, y), direction: wasteDirection)
           : _placeSingleOrSlot(i, Offset(cx, y));
       bounds = bounds == null ? r : bounds.expandToInclude(r);
       cx += _cardW + _pad;
@@ -557,8 +592,31 @@ class _Builder {
       );
       _addTray(TrayKind.foundation, foundBounds);
       _addTray(TrayKind.parking, parkBounds);
+    } else if (_deckOnRight) {
+      // Klondike single row: foundations left-aligned, waste+stock right-aligned
+      // with the stock on the far right edge and draw-3 waste fanning leftward
+      // into the open gap.
+      final Rect? foundBounds = _placeHorizontalGroup(
+        foundations,
+        originX + _trayInset,
+        slotY0,
+      );
+      final List<int> orderedUpper = <int>[
+        ...upper.where((int i) => game.pileAt(i).kind == PileKind.waste),
+        ...upper.where((int i) => game.pileAt(i).kind != PileKind.waste),
+      ];
+      final double parkStartX =
+          originX + innerW - _trayInset - _groupWidth(orderedUpper.length);
+      final Rect? parkBounds = _placeHorizontalGroup(
+        orderedUpper,
+        parkStartX,
+        slotY0,
+        wasteDirection: _WasteFanDirection.left,
+      );
+      _addTray(TrayKind.foundation, foundBounds);
+      _addTray(TrayKind.parking, parkBounds);
     } else {
-      // One row: the parking tray (free cells / stock+waste) left-aligned, the
+      // One row: the parking tray (free cells / Spider stock) left-aligned, the
       // foundation tray right-aligned to the inner edge.
       final Rect? parkBounds = _placeHorizontalGroup(
         upper,
@@ -624,13 +682,16 @@ class _Builder {
       );
     }
 
-    // Right side column: two tray-wrapped sub-columns (parking left, foundations
-    // right). sideColumnWidth = 2*cardW + 3*pad + 4*trayInset holds both trays
-    // (each cardW + 2*trayInset wide), a pad between them and a pad inset each
-    // side.
+    // Right side column: two tray-wrapped sub-columns. FreeCell puts parking
+    // left and foundations right; Klondike swaps them so the stock+waste deck
+    // sits on the far right edge with draw-3 waste fanning downward.
+    // sideColumnWidth = 2*cardW + 3*pad + 4*trayInset holds both trays (each
+    // cardW + 2*trayInset wide), a pad between them and a pad inset each side.
     final double sideLeft = _pad + tableauAreaW + _pad;
-    final double parkSlotX = sideLeft + _pad + _trayInset;
-    final double foundSlotX = parkSlotX + _cardW + 2 * _trayInset + _pad;
+    final double leftSlotX = sideLeft + _pad + _trayInset;
+    final double rightSlotX = leftSlotX + _cardW + 2 * _trayInset + _pad;
+    final double parkSlotX = _deckOnRight ? rightSlotX : leftSlotX;
+    final double foundSlotX = _deckOnRight ? leftSlotX : rightSlotX;
     const double slotY0 = topY + _trayInset;
 
     Rect? parkBounds;
@@ -638,7 +699,13 @@ class _Builder {
       final double y = slotY0 + i * (_cardH + _pad);
       final int idx = upper[i];
       final Rect r = game.pileAt(idx).kind == PileKind.waste
-          ? _placeWaste(idx, Offset(parkSlotX, y))
+          ? _placeWaste(
+              idx,
+              Offset(parkSlotX, y),
+              direction: _deckOnRight
+                  ? _WasteFanDirection.down
+                  : _WasteFanDirection.right,
+            )
           : _placeSingleOrSlot(idx, Offset(parkSlotX, y));
       parkBounds = parkBounds == null ? r : parkBounds.expandToInclude(r);
     }

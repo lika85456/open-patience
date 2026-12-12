@@ -73,9 +73,14 @@ Future<void> _draw(WidgetTester tester, GameBloc bloc) async {
 }
 
 void main() {
-  testWidgets('drawing three fans the waste with a slight offset', (
+  testWidgets('drawing three fans the waste leftward in portrait', (
     WidgetTester tester,
   ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final RecordsRepository repo = await _repo();
     // Physical stock order (last drawn first): spades9, clubs2, diamonds4,
     // hearts6 — a draw-three pulls the top three, leaving spades9 behind.
@@ -101,16 +106,53 @@ void main() {
     expect(middle, findsOneWidget);
     expect(top, findsOneWidget);
 
-    // All three sit in one row, each shifted right of the last — never
-    // stacked exactly on top of each other.
+    // All three sit in one row, each shifted left of the last beside the
+    // right-hand stock — never stacked exactly on top of each other.
     final double oldestX = tester.getTopLeft(oldest).dx;
     final double middleX = tester.getTopLeft(middle).dx;
     final double topX = tester.getTopLeft(top).dx;
-    expect(middleX, greaterThan(oldestX));
-    expect(topX, greaterThan(middleX));
+    expect(middleX, lessThan(oldestX));
+    expect(topX, lessThan(middleX));
     expect(
       tester.getTopLeft(oldest).dy,
       closeTo(tester.getTopLeft(top).dy, 0.5),
+    );
+  });
+
+  testWidgets('drawing three fans the waste downward in tablet landscape', (
+    WidgetTester tester,
+  ) async {
+    final RecordsRepository repo = await _repo();
+    final GameBloc bloc = _bloc(
+      repo,
+      'klondike-draw3',
+      _game(<Card>[
+        _down(Suit.spades, 9),
+        _down(Suit.clubs, 2),
+        _down(Suit.diamonds, 4),
+        _down(Suit.hearts, 6),
+      ]),
+    );
+    addTearDown(bloc.close);
+
+    await _pump(tester, bloc);
+    await _draw(tester, bloc);
+
+    final Finder oldest = _cardFace(Suit.clubs, 2);
+    final Finder middle = _cardFace(Suit.diamonds, 4);
+    final Finder top = _cardFace(Suit.hearts, 6);
+    expect(oldest, findsOneWidget);
+    expect(middle, findsOneWidget);
+    expect(top, findsOneWidget);
+
+    final double oldestY = tester.getTopLeft(oldest).dy;
+    final double middleY = tester.getTopLeft(middle).dy;
+    final double topY = tester.getTopLeft(top).dy;
+    expect(middleY, greaterThan(oldestY));
+    expect(topY, greaterThan(middleY));
+    expect(
+      tester.getTopLeft(oldest).dx,
+      closeTo(tester.getTopLeft(top).dx, 0.5),
     );
   });
 
