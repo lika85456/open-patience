@@ -1,6 +1,6 @@
-# Build installable APKs without any signing secrets.
-# The production flavor falls back to debug signing when key.properties is
-# absent, which is enough for sideloading onto a phone or tablet.
+# Build installable per-ABI APKs for the Czech fork.
+# Signs with the persistent CZECH_* keystore secrets when present so Obtainium
+# can update in place; falls back to debug signing on forks without secrets.
 name: Build Czech APK
 
 on:
@@ -31,6 +31,23 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Configure release signing
+        env:
+          CZECH_KEYSTORE_BASE64: ${{ secrets.CZECH_KEYSTORE_BASE64 }}
+          CZECH_KEY_ALIAS: ${{ secrets.CZECH_KEY_ALIAS }}
+          CZECH_KEY_PASSWORD: ${{ secrets.CZECH_KEY_PASSWORD }}
+          CZECH_STORE_PASSWORD: ${{ secrets.CZECH_STORE_PASSWORD }}
+        run: |
+          if [ -n "$CZECH_KEYSTORE_BASE64" ]; then
+            echo "$CZECH_KEYSTORE_BASE64" | base64 -d > android/app/czech-release.jks
+            cat > android/key.properties <<EOF
+          storePassword=${CZECH_STORE_PASSWORD}
+          keyPassword=${CZECH_KEY_PASSWORD}
+          keyAlias=${CZECH_KEY_ALIAS}
+          storeFile=czech-release.jks
+          EOF
+          fi
 
       - name: Install dependencies
         run: flutter pub get
